@@ -21,17 +21,30 @@ import {
   NotFoundPage,
 } from './components/EditorialPages';
 import AuthPage from './components/AuthPage';
-import { CATALOG_PRODUCTS, FEATURED_PRODUCTS } from './data/catalog';
-import { storeService } from './services/storeService';
+import AdminPage from './components/admin/AdminPage';
+import { EMPTY_CART_SUMMARY, storeService } from './services/storeService';
+import { toQuantityNumber } from './utils/pricing';
 
-function getRouteFromHash() {
-  const raw = window.location.hash.replace(/^#/, '');
-  if (!raw || raw === '') return '/';
-  return raw.startsWith('/') ? raw : `/${raw}`;
+function normalizeRoutePath(rawPath) {
+  if (!rawPath || rawPath === '/') return '/';
+  const withLeadingSlash = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+  return withLeadingSlash.length > 1 ? withLeadingSlash.replace(/\/+$/, '') : '/';
+}
+
+function getCurrentRoute() {
+  if (window.location.hash && window.location.hash.startsWith('#/')) {
+    const cleanFromHash = normalizeRoutePath(window.location.hash.slice(1));
+    window.history.replaceState(null, '', cleanFromHash);
+    return cleanFromHash;
+  }
+  if (window.location.hash === '#') {
+    window.history.replaceState(null, '', window.location.pathname || '/');
+  }
+  return normalizeRoutePath(window.location.pathname);
 }
 
 export default function App() {
-  const [route, setRoute] = useState(getRouteFromHash);
+  const [route, setRoute] = useState(getCurrentRoute);
   const [collectionConfig, setCollectionConfig] = useState({
     category: 'All',
     title: 'The Collection',
@@ -41,20 +54,168 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(() => storeService.getUser());
   const [pendingWishlistId, setPendingWishlistId] = useState(null);
   const [postLoginRoute, setPostLoginRoute] = useState('/');
+  const [authInitialMode, setAuthInitialMode] = useState('login');
   const [wishlistIds, setWishlistIds] = useState(() => storeService.getWishlist());
-  const [bagItems, setBagItems] = useState(() => storeService.getCart());
+  const [bagItems, setBagItems] = useState([]);
+  const [cartSummary, setCartSummary] = useState(EMPTY_CART_SUMMARY);
   const [addresses, setAddresses] = useState(() => storeService.getAddresses());
   const [orders, setOrders] = useState(() => storeService.getOrders());
   const [bagDrawerOpen, setBagDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [catalogProducts, setCatalogProducts] = useState([]);
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [occasions, setOccasions] = useState([]);
+  const [homeSlides, setHomeSlides] = useState([]);
+  const [homeSlidesLoading, setHomeSlidesLoading] = useState(true);
+  const [footerConfig, setFooterConfig] = useState(null);
+  const [siteConfig, setSiteConfig] = useState(null);
+  const [storefrontReady, setStorefrontReady] = useState(false);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(getRouteFromHash());
+    let mounted = true;
+
+    const safetyTimer = setTimeout(() => {
+      if (mounted) setStorefrontReady(true);
+    }, 2200);
+
+    const productsTask = storeService
+      .fetchProducts({ limit: 50, isActive: true, sort: 'featured' })
+      .then((liveProducts) => {
+        if (mounted) {
+          setCatalogProducts(liveProducts);
+          const featured = liveProducts.filter((p) => p.isFeatured);
+          setFeaturedProducts((featured.length > 0 ? featured : liveProducts).slice(0, 8));
+        }
+      });
+
+    const occasionsTask = storeService.fetchOccasions({ activeOnly: true }).then((liveOccasions) => {
+      if (mounted) {
+        setOccasions(liveOccasions);
+      }
+    });
+
+    const footerTask = storeService.fetchFooterConfig().then((liveFooter) => {
+      if (mounted) {
+        setFooterConfig(liveFooter);
+      }
+    });
+
+    const siteConfigTask = storeService.fetchSiteConfig().then((liveSiteConfig) => {
+      if (mounted) {
+        setSiteConfig(liveSiteConfig);
+      }
+    });
+
+    const cartTask = storeService.fetchCart().then((snapshot) => {
+      if (mounted) {
+        setBagItems(snapshot.items);
+        setCartSummary(snapshot.summary);
+      }
+    });
+
+    const authTask = storeService.hasAuthToken()
+      ? storeService.fetchCurrentUser().then((result) => {
+          if (!mounted || !result) return;
+          if (result.expired) {
+            setCurrentUser(null);
+            setWishlistIds([]);
+            setOrders([]);
+            return;
+          }
+          if (result.user) {
+            setCurrentUser(result.user);
+          }
+        })
+      : Promise.resolve();
+
+    const slidesTask = storeService
+      .fetchHomeSliders({ activeOnly: true })
+      .then((liveSlides) => {
+        if (mounted) {
+          setHomeSlides(liveSlides);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setHomeSlidesLoading(false);
+        }
+      });
+
+    Promise.allSettled([
+      productsTask,
+      occasionsTask,
+      footerTask,
+      siteConfigTask,
+      cartTask,
+      authTask,
+      slidesTask,
+    ]).finally(() => {
+      clearTimeout(safetyTimer);
+      if (mounted) {
+        setStorefrontReady(true);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      clearTimeout(safetyTimer);
+    };
+  }, []);
+
+  // User Wishlist Sync when signed in
+  useEffect(() => {
+    const userId = currentUser?.user_id || currentUser?.id;
+    if (!userId) return;
+
+    let mounted = true;
+    storeService.fetchWishlist(userId).then((ids) => {
+      if (mounted && Array.isArray(ids) && ids.length > 0) {
+        setWishlistIds(ids);
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser]);
+
+  // Lazy-load addresses and orders only when visiting checkout or account
+  useEffect(() => {
+    const userId = currentUser?.user_id || currentUser?.id;
+    if (!userId) return;
+    if (route !== '/checkout' && route !== '/account') return;
+
+    let mounted = true;
+    storeService.fetchAddresses(userId).then((addr) => {
+      if (mounted && Array.isArray(addr)) {
+        setAddresses(addr);
+      }
+    });
+
+    if (route === '/account') {
+      storeService.fetchOrders(userId).then((ord) => {
+        if (mounted && Array.isArray(ord) && ord.length > 0) {
+          setOrders(ord);
+        }
+      });
+    }
+
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser, route]);
+
+  useEffect(() => {
+    const onLocationChange = () => {
+      setRoute(getCurrentRoute());
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onLocationChange);
+    window.addEventListener('hashchange', onLocationChange);
+    return () => {
+      window.removeEventListener('popstate', onLocationChange);
+      window.removeEventListener('hashchange', onLocationChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -64,8 +225,10 @@ export default function App() {
   }, [toastMessage]);
 
   const navigate = useCallback((targetRoute) => {
-    const clean = targetRoute.startsWith('/') ? targetRoute : `/${targetRoute}`;
-    window.location.hash = `#${clean}`;
+    const clean = normalizeRoutePath(targetRoute);
+    if (window.location.pathname !== clean || window.location.hash) {
+      window.history.pushState(null, '', clean);
+    }
     setRoute(clean);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -83,7 +246,15 @@ export default function App() {
 
   const completeAuthSuccess = (user, welcomeMsg) => {
     setCurrentUser(user);
+    storeService.fetchCart().then((snapshot) => {
+      setBagItems(snapshot.items);
+      setCartSummary(snapshot.summary);
+    });
     if (pendingWishlistId) {
+      const userId = user?.user_id || user?.id;
+      if (userId) {
+        storeService.toggleWishlistBackend(userId, pendingWishlistId);
+      }
       setWishlistIds((prev) => {
         const next = prev.includes(pendingWishlistId) ? prev : [...prev, pendingWishlistId];
         storeService.saveWishlist(next);
@@ -96,23 +267,113 @@ export default function App() {
       navigate(target);
       return;
     }
+    if (postLoginRoute && postLoginRoute === '/checkout') {
+      setPostLoginRoute('/');
+      showToast(welcomeMsg);
+      navigate('/checkout');
+      return;
+    }
     showToast(welcomeMsg);
     navigate('/account');
   };
 
-  const handleLogin = ({ email }) => {
-    const user = storeService.loginUser({ email });
+  const handleLogin = async ({ email, password }) => {
+    const user = await storeService.loginUser({ email, password });
     completeAuthSuccess(user, `Welcome back, ${user.name}.`);
   };
 
-  const handleRegister = ({ name, email }) => {
-    const user = storeService.registerUser({ name, email });
-    completeAuthSuccess(user, `Welcome to The Weavenest, ${user.name}.`);
+  const handleRegister = async ({ name, email, password, confirmPassword, phone }) => {
+    const user = await storeService.registerUser({
+      name,
+      email,
+      password,
+      confirmPassword,
+      phone,
+    });
+    return user;
+  };
+
+  const handleSendVerification = async (email) => {
+    const res = await storeService.sendVerificationCode(email);
+    showToast(res.message || 'Verification code sent.');
+    return res;
+  };
+
+  const handleVerifyEmail = async ({ email, code }) => {
+    const res = await storeService.verifyEmailCode({ email, code });
+    if (res?.user) {
+      setCurrentUser(res.user);
+    }
+    showToast(res?.message || 'Email verified successfully.');
+    return res;
+  };
+
+  const handleUpdateProfile = async ({ name, phone, password, confirmPassword }) => {
+    const updated = await storeService.updateProfile({ name, phone, password, confirmPassword });
+    setCurrentUser(updated);
+    showToast(password ? 'Password updated securely.' : 'Profile updated.');
+    return updated;
+  };
+
+  const handleCompleteInlineCheckoutAuth = async (user, msg) => {
+    setCurrentUser(user);
+    const snapshot = await storeService.fetchCart();
+    applyCartSnapshot(snapshot);
+    const userId = user?.user_id || user?.id;
+    if (userId) {
+      const addrList = await storeService.fetchAddresses(userId);
+      setAddresses(addrList);
+    }
+    if (msg) showToast(msg);
+  };
+
+  const handleInlineCheckoutLogin = async ({ email, password }) => {
+    const user = await storeService.loginUser({ email, password });
+    await handleCompleteInlineCheckoutAuth(user, `Signed in as ${user.name}.`);
+    return user;
+  };
+
+  const handleForgotPassword = async (email) => {
+    const res = await storeService.requestPasswordReset(email);
+    showToast(res.message || 'Password reset OTP sent.');
+    return res;
+  };
+
+  const handleInlineResetPassword = async ({ email, code, password, confirmPassword }) => {
+    const user = await storeService.resetPasswordWithOtp({
+      email,
+      code,
+      password,
+      confirmPassword,
+    });
+    await handleCompleteInlineCheckoutAuth(
+      user,
+      `Password reset! Signed in as ${user.name}.`
+    );
+    return user;
+  };
+
+  const handleAuthPageResetPassword = async ({ email, code, password, confirmPassword }) => {
+    const user = await storeService.resetPasswordWithOtp({
+      email,
+      code,
+      password,
+      confirmPassword,
+    });
+    completeAuthSuccess(user, `Password reset! Welcome back, ${user.name}.`);
+    return user;
   };
 
   const handleLogout = () => {
     storeService.logoutUser();
     setCurrentUser(null);
+    setWishlistIds([]);
+    setAddresses([]);
+    setOrders([]);
+    storeService.fetchCart().then((snapshot) => {
+      setBagItems(snapshot.items);
+      setCartSummary(snapshot.summary);
+    });
     showToast('You have been signed out.');
     navigate('/');
   };
@@ -126,6 +387,11 @@ export default function App() {
       return;
     }
 
+    const userId = currentUser?.user_id || currentUser?.id;
+    if (userId) {
+      storeService.toggleWishlistBackend(userId, productId);
+    }
+
     setWishlistIds((prev) => {
       const exists = prev.includes(productId);
       const next = exists ? prev.filter((id) => id !== productId) : [...prev, productId];
@@ -135,54 +401,79 @@ export default function App() {
     });
   };
 
-  const handleAddToBag = (product, qty = 1) => {
-    const cartKey = `${product.id}__${product.selectedOption || 'standard'}`;
-    setBagItems((prev) => {
-      const existing = prev.find((item) => (item.cartKey || item.id) === cartKey);
-      const next = existing
-        ? prev.map((item) =>
-            (item.cartKey || item.id) === cartKey
-              ? { ...item, qty: item.qty + qty }
-              : item
-          )
-        : [...prev, { ...product, cartKey, qty }];
-      storeService.saveCart(next);
-      return next;
-    });
-    showToast(`${product.title} added to your cart.`);
+  const applyCartSnapshot = useCallback((snapshot) => {
+    if (!snapshot) return;
+    setBagItems(snapshot.items);
+    setCartSummary(snapshot.summary);
+  }, []);
+
+  const handleAddToBag = async (product) => {
+    const alreadyInBag = bagItems.some((item) => String(item.id) === String(product.id));
+    if (alreadyInBag) {
+      showToast(`${product.title} is already in your cart (1 piece available).`);
+      return;
+    }
+    try {
+      const snapshot = await storeService.addToCartBackend({
+        productId: product.id,
+        quantity: 1,
+        mode: 'set',
+      });
+      applyCartSnapshot(snapshot);
+      showToast(`${product.title} added to your cart.`);
+    } catch (err) {
+      showToast(err.message || 'Could not add item to cart.');
+    }
   };
 
-  const handleBuyNow = (product, qty = 1) => {
-    handleAddToBag(product, qty);
-    setBagDrawerOpen(false);
-    navigate('/checkout');
+  const handleBuyNow = async (product) => {
+    try {
+      const snapshot = await storeService.addToCartBackend({
+        productId: product.id,
+        quantity: 1,
+        mode: 'set',
+      });
+      applyCartSnapshot(snapshot);
+      setBagDrawerOpen(false);
+      navigate('/checkout');
+    } catch (err) {
+      showToast(err.message || 'Could not proceed to checkout.');
+    }
   };
 
-  const handleUpdateBagQty = (cartKey, nextQty) => {
-    setBagItems((prev) => {
-      const next =
-        nextQty <= 0
-          ? prev.filter((item) => (item.cartKey || item.id) !== cartKey)
-          : prev.map((item) =>
-              (item.cartKey || item.id) === cartKey ? { ...item, qty: nextQty } : item
-            );
-      storeService.saveCart(next);
-      return next;
-    });
+  const handleUpdateBagQty = async (cartKey, nextQty) => {
+    const safeQty = toQuantityNumber(nextQty, 0);
+    const targetItem = bagItems.find((item) => (item.cartKey || item.id) === cartKey);
+    if (!targetItem?.cartItemId) return;
+
+    try {
+      const snapshot = await storeService.updateCartQtyBackend(targetItem.cartItemId, safeQty);
+      applyCartSnapshot(snapshot);
+    } catch (err) {
+      showToast(err.message || 'Could not update cart quantity.');
+    }
   };
 
-  const handleRemoveBagItem = (cartKey) => {
-    setBagItems((prev) => {
-      const next = prev.filter((item) => (item.cartKey || item.id) !== cartKey);
-      storeService.saveCart(next);
-      return next;
-    });
+  const handleRemoveBagItem = async (cartKey) => {
+    const itemToRemove = bagItems.find((item) => (item.cartKey || item.id) === cartKey);
+    if (!itemToRemove?.cartItemId) return;
+
+    try {
+      const snapshot = await storeService.removeCartItemBackend(itemToRemove.cartItemId);
+      applyCartSnapshot(snapshot);
+    } catch (err) {
+      showToast(err.message || 'Could not remove item from cart.');
+    }
   };
 
-  const handleClearBag = () => {
-    setBagItems([]);
-    storeService.saveCart([]);
-    showToast('Your cart has been cleared.');
+  const handleClearBag = async () => {
+    try {
+      const snapshot = await storeService.clearCartBackend();
+      applyCartSnapshot(snapshot);
+      showToast('Your cart has been cleared.');
+    } catch (err) {
+      showToast(err.message || 'Could not clear cart.');
+    }
   };
 
   const handleSaveAddresses = (updated) => {
@@ -190,22 +481,73 @@ export default function App() {
     storeService.saveAddresses(updated);
   };
 
-  const handlePlaceOrder = (orderPayload) => {
-    const order = storeService.placeOrder(orderPayload);
+  const handleCreateAddress = async (addrPayload) => {
+    const userId = currentUser?.user_id || currentUser?.id;
+    const { created, addresses: nextList } = await storeService.createAddressBackend(
+      userId,
+      addrPayload
+    );
+    setAddresses(nextList);
+    showToast('Shipping address saved.');
+    return created;
+  };
+
+  const handleUpdateAddress = async (addressId, addrPayload) => {
+    const userId = currentUser?.user_id || currentUser?.id;
+    const { updated, addresses: nextList } = await storeService.updateAddressBackend(
+      addressId,
+      userId,
+      addrPayload
+    );
+    setAddresses(nextList);
+    showToast('Shipping address updated.');
+    return updated;
+  };
+
+  const handleDeleteAddress = async (addressId) => {
+    try {
+      const userId = currentUser?.user_id || currentUser?.id;
+      const nextList = await storeService.deleteAddressBackend(addressId, userId);
+      setAddresses(nextList);
+      showToast('Address removed.');
+    } catch (err) {
+      showToast(err?.message || 'Could not remove address.');
+    }
+  };
+
+  const currentUserId = currentUser?.user_id || currentUser?.id || null;
+
+  const handleLoadCheckoutBootstrap = useCallback(async () => {
+    const data = await storeService.fetchCheckoutBootstrap(currentUserId);
+    if (data?.cart) {
+      applyCartSnapshot(data.cart);
+    }
+    if (Array.isArray(data?.addresses)) {
+      setAddresses(data.addresses);
+    }
+    return data;
+  }, [currentUserId, applyCartSnapshot]);
+
+  const handlePlaceOrder = async (orderPayload) => {
+    const userId = currentUser?.user_id || currentUser?.id;
+    const order = await storeService.placeOrder({ ...orderPayload, userId });
     setOrders(storeService.getOrders());
     setBagItems([]);
+    setCartSummary(EMPTY_CART_SUMMARY);
     showToast(`Order ${order.id} placed successfully!`);
     return order;
   };
 
   const totalBagCount = useMemo(
-    () => bagItems.reduce((sum, item) => sum + item.qty, 0),
-    [bagItems]
+    () =>
+      cartSummary?.totalCount ??
+      bagItems.reduce((sum, item) => sum + toQuantityNumber(item.qty, 0), 0),
+    [cartSummary, bagItems]
   );
 
   const wishlistProducts = useMemo(
-    () => CATALOG_PRODUCTS.filter((p) => wishlistIds.includes(p.id)),
-    [wishlistIds]
+    () => catalogProducts.filter((p) => wishlistIds.includes(p.id)),
+    [catalogProducts, wishlistIds]
   );
 
   const renderPage = () => {
@@ -213,6 +555,8 @@ export default function App() {
       return (
         <>
           <HeroSection
+            slides={homeSlides}
+            loading={homeSlidesLoading}
             onExploreCollection={() =>
               navigateCollection({
                 category: 'All',
@@ -222,9 +566,9 @@ export default function App() {
             }
             onDiscoverStory={() => navigate('/our-story')}
           />
-          <OccasionSection onSelectOccasion={navigateCollection} />
+          <OccasionSection occasions={occasions} onSelectOccasion={navigateCollection} />
           <ProductSection
-            products={FEATURED_PRODUCTS}
+            products={featuredProducts.length > 0 ? featuredProducts : catalogProducts.slice(0, 8)}
             wishlistIds={wishlistIds}
             onToggleWishlist={handleToggleWishlist}
             onOpenProduct={(prod) => navigate(`/product/${prod.id}`)}
@@ -237,7 +581,12 @@ export default function App() {
               })
             }
           />
-          <HeritageBanner />
+          <HeritageBanner
+            quote={siteConfig?.heritageQuote}
+            imageUrl={siteConfig?.heritageImageUrl}
+            imageAlt={siteConfig?.heritageImageAlt}
+            active={siteConfig ? siteConfig.heritageActive : false}
+          />
         </>
       );
     }
@@ -245,6 +594,7 @@ export default function App() {
     if (route === '/collections') {
       return (
         <CollectionPage
+          products={catalogProducts}
           collectionConfig={collectionConfig}
           searchQuery={searchQuery}
           wishlistIds={wishlistIds}
@@ -258,13 +608,14 @@ export default function App() {
 
     if (route.startsWith('/product/')) {
       const slug = route.replace('/product/', '');
-      const found = CATALOG_PRODUCTS.find((p) => p.id === slug);
+      const found = catalogProducts.find((p) => String(p.id) === slug || p.slug === slug);
       if (!found) {
         return <NotFoundPage onGoHome={() => navigate('/')} />;
       }
       return (
         <ProductDetailPage
           product={found}
+          allProducts={catalogProducts}
           wishlistIds={wishlistIds}
           onToggleWishlist={handleToggleWishlist}
           onAddToBag={handleAddToBag}
@@ -278,6 +629,7 @@ export default function App() {
       return (
         <CartPage
           items={bagItems}
+          summary={cartSummary}
           onUpdateQty={handleUpdateBagQty}
           onRemoveItem={handleRemoveBagItem}
           onClearAll={handleClearBag}
@@ -297,9 +649,27 @@ export default function App() {
       return (
         <CheckoutPage
           items={bagItems}
+          summary={cartSummary}
           addresses={addresses}
-          onSaveAddresses={handleSaveAddresses}
+          currentUser={currentUser}
+          onLoadBootstrap={handleLoadCheckoutBootstrap}
+          onCreateAddress={handleCreateAddress}
+          onUpdateAddress={handleUpdateAddress}
+          onDeleteAddress={handleDeleteAddress}
           onPlaceOrder={handlePlaceOrder}
+          onInlineLogin={handleInlineCheckoutLogin}
+          onInlineRegister={handleRegister}
+          onCompleteInlineAuth={handleCompleteInlineCheckoutAuth}
+          onSendVerification={handleSendVerification}
+          onVerifyEmail={handleVerifyEmail}
+          onForgotPassword={handleForgotPassword}
+          onResetPassword={handleInlineResetPassword}
+          onUpdatePassword={handleUpdateProfile}
+          onRequireLogin={(targetMode = 'login') => {
+            setAuthInitialMode(targetMode);
+            setPostLoginRoute('/checkout');
+            navigate('/login');
+          }}
           onBackToShop={() => navigate('/')}
         />
       );
@@ -326,15 +696,55 @@ export default function App() {
       );
     }
 
+    if (route === '/admin') {
+      return (
+        <AdminPage
+          currentUser={currentUser}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+          onStorefrontConfigUpdated={async () => {
+            const [sc, fc] = await Promise.all([
+              storeService.fetchSiteConfig(),
+              storeService.fetchFooterConfig(),
+            ]);
+            if (sc) setSiteConfig(sc);
+            if (fc) setFooterConfig(fc);
+          }}
+        />
+      );
+    }
+
     if (route === '/login') {
+      if (currentUser) {
+        return (
+          <CareAndLegalPage
+            pageKey="account"
+            orders={orders}
+            addresses={addresses}
+            currentUser={currentUser}
+            onUpdateProfile={handleUpdateProfile}
+            onSendVerification={handleSendVerification}
+            onVerifyEmail={handleVerifyEmail}
+            onLogout={handleLogout}
+            onNavigate={navigate}
+            onNotify={showToast}
+          />
+        );
+      }
       const pendingProduct = pendingWishlistId
-        ? CATALOG_PRODUCTS.find((p) => p.id === pendingWishlistId)
+        ? catalogProducts.find((p) => p.id === pendingWishlistId)
         : null;
       return (
         <AuthPage
+          initialMode={authInitialMode}
           pendingWishlistProduct={pendingProduct}
           onLogin={handleLogin}
           onRegister={handleRegister}
+          onVerifyEmail={handleVerifyEmail}
+          onResendVerification={handleSendVerification}
+          onForgotPassword={handleForgotPassword}
+          onResetPassword={handleAuthPageResetPassword}
+          onCompleteAuth={completeAuthSuccess}
           onBackToShop={() => navigate('/collections')}
         />
       );
@@ -369,6 +779,10 @@ export default function App() {
           orders={orders}
           addresses={addresses}
           currentUser={currentUser}
+          siteConfig={siteConfig}
+          onUpdateProfile={handleUpdateProfile}
+          onSendVerification={handleSendVerification}
+          onVerifyEmail={handleVerifyEmail}
           onLogout={handleLogout}
           onNavigate={navigate}
           onNotify={showToast}
@@ -379,11 +793,34 @@ export default function App() {
     return <NotFoundPage onGoHome={() => navigate('/')} />;
   };
 
+  if (!storefrontReady) {
+    return (
+      <div className="wn-boot-shell" aria-busy="true" aria-label="Loading storefront">
+        <div className="wn-boot-topbar" />
+        <div className="wn-boot-nav">
+          <div className="wn-shimmer wn-boot-logo" />
+          <div className="wn-boot-links">
+            <span className="wn-shimmer wn-boot-pill" />
+            <span className="wn-shimmer wn-boot-pill" />
+            <span className="wn-shimmer wn-boot-pill" />
+            <span className="wn-shimmer wn-boot-pill" />
+          </div>
+          <div className="wn-shimmer wn-boot-actions" />
+        </div>
+        <div className="wn-boot-hero wn-shimmer" />
+      </div>
+    );
+  }
+
   return (
-    <div className="page-shell">
-      <AnnouncementBar />
+    <div className="page-shell is-ready">
+      <AnnouncementBar
+        text={siteConfig?.announcementText}
+        active={siteConfig ? siteConfig.announcementActive : false}
+      />
 
       <Header
+        config={siteConfig}
         currentRoute={route}
         currentUser={currentUser}
         wishlistCount={wishlistIds.length}
@@ -396,15 +833,17 @@ export default function App() {
         onNavigate={navigate}
         onNavigateCollection={navigateCollection}
         onOpenBagDrawer={() => setBagDrawerOpen(true)}
+        onLogout={handleLogout}
       />
 
       <main className="main-content">{renderPage()}</main>
 
-      <Footer onNavigate={navigate} onNotify={showToast} />
+      <Footer config={footerConfig} onNavigate={navigate} onNotify={showToast} />
 
       <BagDrawer
         open={bagDrawerOpen}
         items={bagItems}
+        summary={cartSummary}
         onClose={() => setBagDrawerOpen(false)}
         onUpdateQty={handleUpdateBagQty}
         onRemoveItem={handleRemoveBagItem}

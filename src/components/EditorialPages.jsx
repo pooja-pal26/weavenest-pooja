@@ -206,6 +206,10 @@ export function CareAndLegalPage({
   orders = [],
   addresses = [],
   currentUser = null,
+  siteConfig = null,
+  onUpdateProfile,
+  onSendVerification,
+  onVerifyEmail,
   onLogout,
   onNavigate,
   onNotify,
@@ -213,6 +217,71 @@ export function CareAndLegalPage({
   const [openFaq, setOpenFaq] = useState(0);
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
   const [contactSent, setContactSent] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: currentUser?.name || '',
+    phone: currentUser?.phone || '',
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [verifyingEmail, setVerifyingEmail] = useState(false);
+  const [otpInput, setOtpInput] = useState('');
+  const [verifyDevCode, setVerifyDevCode] = useState('');
+  const [verifyBusy, setVerifyBusy] = useState(false);
+
+  const handleStartVerifyEmail = async () => {
+    if (!currentUser?.email || !onSendVerification) return;
+    setVerifyBusy(true);
+    try {
+      const res = await onSendVerification(currentUser.email);
+      setVerifyingEmail(true);
+      setVerifyDevCode(res?.devVerificationCode || '');
+      if (res?.devVerificationCode) {
+        setOtpInput(res.devVerificationCode);
+      }
+      onNotify?.(res?.message || 'Verification code sent to your email.');
+    } catch (err) {
+      onNotify?.(err?.message || 'Could not send verification code.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleConfirmVerifyEmail = async (e) => {
+    e.preventDefault();
+    const cleanOtp = otpInput.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      onNotify?.('Please enter the 6-digit verification code.');
+      return;
+    }
+    setVerifyBusy(true);
+    try {
+      await onVerifyEmail?.({ email: currentUser.email, code: cleanOtp });
+      setVerifyingEmail(false);
+      setOtpInput('');
+      setVerifyDevCode('');
+    } catch (err) {
+      onNotify?.(err?.message || 'Invalid verification code.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleProfileSave = async (e) => {
+    e.preventDefault();
+    if (!profileForm.name.trim()) {
+      onNotify?.('Full name is required.');
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await onUpdateProfile?.({ name: profileForm.name.trim(), phone: profileForm.phone.trim() });
+      setEditingProfile(false);
+    } catch (err) {
+      onNotify?.(err?.message || 'Could not update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleContactSubmit = (e) => {
     e.preventDefault();
@@ -227,13 +296,14 @@ export function CareAndLegalPage({
   };
 
   if (pageKey === 'faqs') {
+    const liveFaqs = siteConfig?.faqs?.length > 0 ? siteConfig.faqs : FAQ_ITEMS;
     return (
       <div className="page-view static-page-shell">
         <div className="container static-page-narrow">
           <span className="hero-eyebrow">CUSTOMER CARE</span>
           <h1 className="page-heading-serif">Frequently Asked Questions</h1>
           <div className="faq-accordion">
-            {FAQ_ITEMS.map((item, idx) => {
+            {liveFaqs.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div key={item.q} className="faq-item">
@@ -257,14 +327,18 @@ export function CareAndLegalPage({
   }
 
   if (pageKey === 'contact') {
+    const contactInfo = siteConfig?.contactInfo || {};
+    const contactSubtitle =
+      contactInfo.subtitle || 'Styling assistance, custom drape queries, or gifting orders:';
+    const contactEmail = contactInfo.email || 'care@theweavenest.in';
+    const contactHours = contactInfo.hours || 'Mon–Sat, 10:00 AM – 7:00 PM IST';
     return (
       <div className="page-view static-page-shell">
         <div className="container static-page-narrow">
           <span className="hero-eyebrow">CONNECT WITH US</span>
           <h1 className="page-heading-serif">Contact The Weavenest</h1>
           <p className="static-lead">
-            Styling assistance, custom drape queries, or gifting orders: care@theweavenest.in &bull;
-            Mon&ndash;Sat, 10:00 AM &ndash; 7:00 PM IST.
+            {contactSubtitle} {contactEmail} &bull; {contactHours}.
           </p>
 
           <form className="contact-form-card" onSubmit={handleContactSubmit}>
@@ -306,12 +380,58 @@ export function CareAndLegalPage({
               <h1 className="page-heading-serif">
                 {currentUser ? `Welcome, ${currentUser.name}` : 'My Account'}
               </h1>
-              {currentUser && <p className="account-user-email">{currentUser.email}</p>}
+              {currentUser && (
+                <div className="account-email-status-row">
+                  <p className="account-user-email">
+                    {currentUser.email}
+                    {currentUser.phone ? ` • ${currentUser.phone}` : ''}
+                  </p>
+                  {currentUser.isEmailVerified ? (
+                    <span className="account-verify-badge is-verified">Email Verified</span>
+                  ) : (
+                    <span className="account-verify-badge is-unverified">
+                      Unverified
+                      <button
+                        type="button"
+                        className="account-verify-trigger"
+                        disabled={verifyBusy}
+                        onClick={handleStartVerifyEmail}
+                      >
+                        {verifyBusy ? 'Sending...' : 'Verify Now'}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
             {currentUser ? (
-              <button type="button" className="btn-outline-espresso" onClick={onLogout}>
-                Sign Out
-              </button>
+              <div className="account-header-actions">
+                {currentUser.role === 'admin' && (
+                  <button
+                    type="button"
+                    className="btn-primary-espresso"
+                    onClick={() => onNavigate('/admin')}
+                  >
+                    Admin Panel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-link-underline"
+                  onClick={() => {
+                    setProfileForm({
+                      name: currentUser.name || '',
+                      phone: currentUser.phone || '',
+                    });
+                    setEditingProfile((prev) => !prev);
+                  }}
+                >
+                  {editingProfile ? 'Cancel Edit' : 'Edit Profile'}
+                </button>
+                <button type="button" className="btn-outline-espresso" onClick={onLogout}>
+                  Sign Out
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -322,17 +442,80 @@ export function CareAndLegalPage({
               </button>
             )}
           </div>
+          {currentUser && editingProfile && (
+            <form className="account-profile-form" onSubmit={handleProfileSave}>
+              <div className="auth-field">
+                <label htmlFor="profile-name">Full Name</label>
+                <input
+                  id="profile-name"
+                  type="text"
+                  value={profileForm.name}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))}
+                />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="profile-phone">Phone Number</label>
+                <input
+                  id="profile-phone"
+                  type="tel"
+                  placeholder="+91 98765 43210"
+                  value={profileForm.phone}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+                />
+              </div>
+              <button type="submit" className="btn-primary-espresso" disabled={savingProfile}>
+                {savingProfile ? 'Saving...' : 'Save Profile'}
+              </button>
+            </form>
+          )}
+          {currentUser && !currentUser.isEmailVerified && verifyingEmail && (
+            <form className="account-verify-box" onSubmit={handleConfirmVerifyEmail}>
+              <div>
+                <strong>Verify {currentUser.email}</strong>
+                {verifyDevCode && (
+                  <p className="account-verify-dev-hint">
+                    Dev preview code: <strong>{verifyDevCode}</strong>
+                  </p>
+                )}
+              </div>
+              <div className="account-verify-controls">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="6-digit OTP"
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
+                />
+                <button type="submit" className="btn-primary-espresso" disabled={verifyBusy}>
+                  {verifyBusy ? 'Checking...' : 'Confirm'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-link-underline"
+                  disabled={verifyBusy}
+                  onClick={handleStartVerifyEmail}
+                >
+                  Resend
+                </button>
+              </div>
+            </form>
+          )}
           <div className="account-cards-grid">
             <div className="account-info-card">
               <h2>Saved Address</h2>
-              {addresses[0] && (
+              {addresses[0] ? (
                 <p>
-                  <strong>{addresses[0].name}</strong>
+                  <strong>{addresses[0].name || currentUser?.name}</strong>
+                  {addresses[0].phone ? ` • ${addresses[0].phone}` : ''}
                   <br />
-                  {addresses[0].line1}, {addresses[0].city} &ndash; {addresses[0].pincode}
+                  {[addresses[0].line1, addresses[0].line2].filter(Boolean).join(', ')},{' '}
+                  {addresses[0].city} &ndash; {addresses[0].pincode}
                   <br />
-                  {addresses[0].state}, {addresses[0].country}
+                  {addresses[0].state}, {addresses[0].country || 'India'}
                 </p>
+              ) : (
+                <p>No saved address yet.</p>
               )}
               <button
                 type="button"
@@ -384,18 +567,24 @@ export function CareAndLegalPage({
     privacy: {
       eyebrow: 'LEGAL',
       title: 'Privacy Policy',
-      paragraphs: [
-        'The Weavenest respects your privacy and collects only the details required to process orders, arrange doorstep delivery, and share curated updates when you opt in.',
-        'We never sell or rent customer details to third parties.',
-      ],
+      paragraphs:
+        siteConfig?.privacyContent?.length > 0
+          ? siteConfig.privacyContent
+          : [
+              'The Weavenest respects your privacy and collects only the details required to process orders, arrange doorstep delivery, and share curated updates when you opt in.',
+              'We never sell or rent customer details to third parties.',
+            ],
     },
     terms: {
       eyebrow: 'LEGAL',
       title: 'Terms & Conditions',
-      paragraphs: [
-        'All displayed prices are in Indian Rupees (INR) inclusive of applicable taxes. Subtle variations in handwoven motifs and natural dye tones celebrate authentic artisan craft.',
-        'Backend account authentication and live payment gateway integration will be activated in the upcoming backend phase.',
-      ],
+      paragraphs:
+        siteConfig?.termsContent?.length > 0
+          ? siteConfig.termsContent
+          : [
+              'All displayed prices are in Indian Rupees (INR) inclusive of applicable taxes. Subtle variations in handwoven motifs and natural dye tones celebrate authentic artisan craft.',
+              'Backend account authentication and live payment gateway integration will be activated in the upcoming backend phase.',
+            ],
     },
   };
 

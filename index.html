@@ -16,8 +16,27 @@
       rel="stylesheet"
     />
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="margin:0;padding:0;min-height:100vh;background-color:#fdf5e9;color:#3a1c10;">
+    <div id="root">
+      <div
+        aria-label="Loading The Weavenest"
+        style="min-height:100vh;display:flex;align-items:center;justify-content:center;background-color:#fdf5e9;"
+      >
+        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <circle cx="18" cy="18" r="14" stroke="rgba(58,28,16,0.16)" stroke-width="2.5" />
+          <path d="M18 4a14 14 0 0 1 14 14" stroke="#3a1c10" stroke-width="2.5" stroke-linecap="round">
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              from="0 18 18"
+              to="360 18 18"
+              dur="0.8s"
+              repeatCount="indefinite"
+            />
+          </path>
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

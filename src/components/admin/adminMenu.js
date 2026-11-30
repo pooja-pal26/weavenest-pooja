@@ -1,0 +1,16 @@
+export const ADMIN_MENU_ITEMS = [
+  { id: 'home', label: 'Home', title: 'Admin Profile', endpoint: 'GET /api/auth/me', stepLabel: 'Ready' },
+  { id: 'products', label: 'Product', title: 'Products & Sarees', endpoint: '/api/products & /api/upload', stepLabel: 'Ready' },
+  { id: 'orders', label: 'Orders', title: 'Checkout & Orders', endpoint: '/api/orders', stepLabel: 'Ready' },
+  { id: 'categories', label: 'Maincategory', title: 'Main Categories', endpoint: '/api/categories', stepLabel: 'Ready' },
+  { id: 'occasions', label: 'Subcategory', title: 'Occasions / Subcategories', endpoint: '/api/occasions', stepLabel: 'Ready' },
+  { id: 'brands', label: 'Brand', title: 'Brands', endpoint: '/api/brands', stepLabel: 'Ready' },
+  { id: 'sliders', label: 'Features', title: 'Home Sliders & Features', endpoint: '/api/home-sliders', stepLabel: 'Ready' },
+  { id: 'faq', label: 'Faq', title: 'FAQs Content', endpoint: '/api/site-config', stepLabel: 'Ready' },
+  { id: 'privacy', label: 'Privacy-Policy', title: 'Privacy Policy', endpoint: '/api/site-config', stepLabel: 'Ready' },
+  { id: 'terms', label: 'Terms & Conditions', title: 'Terms & Conditions', endpoint: '/api/site-config', stepLabel: 'Ready' },
+  { id: 'settings', label: 'Settings', title: 'Site & Footer Settings', endpoint: '/api/site-config & /api/footer', stepLabel: 'Ready' },
+  { id: 'newsletters', label: 'Newsletters', title: 'Newsletter Subscribers', endpoint: '/api/newsletter', stepLabel: 'Ready' },
+  { id: 'contact', label: 'Contact Us', title: 'Contact Information', endpoint: '/api/site-config', stepLabel: 'Ready' },
+  { id: 'users', label: 'User', title: 'Registered Users', endpoint: '/api/users', stepLabel: 'Ready' },
+];

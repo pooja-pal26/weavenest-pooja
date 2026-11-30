@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { CATALOG_PRODUCTS } from '../data/catalog';
 import { storeService } from '../services/storeService';
+import { toPriceNumber } from '../utils/pricing';
 import {
   CloseIcon,
   HeartIcon,
@@ -13,6 +13,7 @@ import {
 
 export function ProductDetailContent({
   product,
+  relatedPool = [],
   wishlistIds,
   onToggleWishlist,
   onAddToBag,
@@ -24,7 +25,6 @@ export function ProductDetailContent({
   const gallery = product.gallery?.length ? product.gallery : [product.image];
   const [activeImage, setActiveImage] = useState(gallery[0]);
   const [selectedOption, setSelectedOption] = useState(product.options?.[0] || 'Standard');
-  const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState('Description');
   const [pincode, setPincode] = useState('');
   const [pincodeResult, setPincodeResult] = useState(null);
@@ -34,17 +34,19 @@ export function ProductDetailContent({
     const nextGallery = product.gallery?.length ? product.gallery : [product.image];
     setActiveImage(nextGallery[0]);
     setSelectedOption(product.options?.[0] || 'Standard');
-    setQuantity(1);
     setActiveTab('Description');
     setPincodeResult(null);
     setGiftNote('');
   }, [product]);
 
   const isWishlisted = wishlistIds.includes(product.id);
+  const rawStock = product.stockQuantity ?? product.raw?.stock_quantity;
+  const isOutOfStock = rawStock !== undefined && Number(rawStock) <= 0;
   const hasFallPicoExtra = selectedOption.includes('+₹150');
-  const effectiveUnitPrice = product.price + (hasFallPicoExtra ? 150 : 0);
+  const effectiveUnitPrice = toPriceNumber(product.price) + (hasFallPicoExtra ? 150 : 0);
+  const effectiveTotalPrice = effectiveUnitPrice;
 
-  const relatedProducts = CATALOG_PRODUCTS.filter((item) => item.id !== product.id).slice(0, 4);
+  const relatedProducts = relatedPool.filter((item) => item.id !== product.id).slice(0, 4);
 
   const handlePincodeCheck = (e) => {
     e.preventDefault();
@@ -107,7 +109,7 @@ export function ProductDetailContent({
 
           <div className="pdp-price-rating-row">
             <span className="pdp-price">
-              &#8377;{effectiveUnitPrice.toLocaleString('en-IN')}
+              &#8377;{effectiveTotalPrice.toLocaleString('en-IN')}
             </span>
             <div className="pdp-rating-group" aria-label={`Rated ${product.rating} out of 5`}>
               <div className="pdp-stars">
@@ -159,26 +161,12 @@ export function ProductDetailContent({
             </div>
           )}
 
-          {/* Quantity */}
+          {/* Common Single Quantity for All Products */}
           <div className="pdp-qty-row">
             <span className="pdp-qty-label">Quantity:</span>
-            <div className="qty-stepper">
-              <button
-                type="button"
-                aria-label="Decrease quantity"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              >
-                &minus;
-              </button>
-              <span>{quantity}</span>
-              <button
-                type="button"
-                aria-label="Increase quantity"
-                onClick={() => setQuantity((q) => q + 1)}
-              >
-                +
-              </button>
-            </div>
+            <span className="qty-fixed-badge">
+              {isOutOfStock ? 'Out of stock' : 'Qty: 1'}
+            </span>
           </div>
 
           {/* Primary Actions */}
@@ -186,9 +174,10 @@ export function ProductDetailContent({
             <button
               type="button"
               className="btn-primary-espresso pdp-add-btn"
-              onClick={() => onAddToBag(buildCartPayload(), quantity)}
+              disabled={isOutOfStock}
+              onClick={() => onAddToBag(buildCartPayload(), 1)}
             >
-              Add to Cart
+              {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
             </button>
             <button
               type="button"
@@ -203,7 +192,8 @@ export function ProductDetailContent({
           <button
             type="button"
             className="pdp-buy-now-btn"
-            onClick={() => onBuyNow(buildCartPayload(), quantity)}
+            disabled={isOutOfStock}
+            onClick={() => onBuyNow(buildCartPayload(), 1)}
           >
             <span>Buy Now</span>
             <ArrowRightIcon size={15} />
@@ -351,6 +341,7 @@ export function ProductDetailContent({
 
 export default function ProductModal({
   product,
+  relatedPool = [],
   wishlistIds,
   onClose,
   onToggleWishlist,
@@ -394,6 +385,7 @@ export default function ProductModal({
         <div className="pdp-modal-scroll">
           <ProductDetailContent
             product={product}
+            relatedPool={relatedPool}
             wishlistIds={wishlistIds}
             onToggleWishlist={onToggleWishlist}
             onAddToBag={(payload, qty) => {

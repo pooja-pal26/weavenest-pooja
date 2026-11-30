@@ -1,10 +1,148 @@
 // Store service wired for Node.js + PostgreSQL REST APIs with localStorage fallback
 // so the frontend works seamlessly before and after backend deployment.
 
-import { apiRequest } from './apiClient';
+import { apiRequest, resolveMediaUrl, uploadImageFile } from './apiClient';
+import { calculateCartTotals, formatInr, toPriceNumber, toQuantityNumber } from '../utils/pricing';
+
+function normalizeHomeSlider(item) {
+  if (!item) return null;
+  const mediaType = String(item.mediaType || 'image').toLowerCase() === 'video' ? 'video' : 'image';
+  return {
+    id: String(item.id),
+    title: item.title || '',
+    description: item.description || '',
+    mediaType,
+    mediaUrl: resolveMediaUrl(item.mediaUrl),
+    thumbnailUrl: resolveMediaUrl(item.thumbnailUrl),
+    order: Number(item.order) || 0,
+    isActive: Boolean(item.isActive),
+  };
+}
+
+function normalizeOccasion(item) {
+  if (!item) return null;
+  return {
+    id: String(item.id),
+    title: item.title || '',
+    filterKey: item.filterKey || '',
+    subtitle: item.subtitle || '',
+    imageUrl: resolveMediaUrl(item.imageUrl),
+    altText: item.altText || item.title || '',
+    order: Number(item.order) || 0,
+    isActive: Boolean(item.isActive),
+  };
+}
+
+function normalizeFooterConfig(item) {
+  if (!item) return null;
+  const linkColumns = Array.isArray(item.linkColumns)
+    ? [...item.linkColumns]
+        .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+        .map((col) => ({
+          heading: col.heading || '',
+          order: Number(col.order) || 0,
+          links: Array.isArray(col.links)
+            ? col.links.filter((lnk) => lnk && lnk.isActive !== false)
+            : [],
+        }))
+    : [];
+
+  const socialLinks = Array.isArray(item.socialLinks)
+    ? item.socialLinks.filter((s) => s && s.isActive !== false)
+    : [];
+
+  const legalLinks = Array.isArray(item.legalLinks)
+    ? item.legalLinks.filter((l) => l && l.isActive !== false)
+    : [];
+
+  return {
+    id: String(item.id),
+    logoUrl: resolveMediaUrl(item.logoUrl),
+    logoAlt: item.logoAlt || 'WeaveNest',
+    tagline: item.tagline || '',
+    linkColumns,
+    newsletterHeading: item.newsletterHeading || 'Join our family',
+    newsletterPlaceholder: item.newsletterPlaceholder || 'Enter your email address',
+    newsletterSuccessText: item.newsletterSuccessText || 'Thank you for joining us',
+    shippingNote: item.shippingNote || '',
+    socialLinks,
+    copyrightText: item.copyrightText || '',
+    legalLinks,
+    isActive: Boolean(item.isActive),
+  };
+}
+
+function normalizeSiteConfig(item) {
+  if (!item) return null;
+  return {
+    id: String(item.id),
+    announcementText: item.announcementText || '',
+    announcementActive: Boolean(item.announcementActive),
+    headerLogoUrl: resolveMediaUrl(item.headerLogoUrl),
+    headerLogoAlt: item.headerLogoAlt || 'WeaveNest',
+    navDropdowns: Array.isArray(item.navDropdowns) ? item.navDropdowns : [],
+    navLinks: Array.isArray(item.navLinks) ? item.navLinks : [],
+    searchPlaceholder: item.searchPlaceholder || 'Search Banarasi silk, cotton sarees, suit sets...',
+    heritageQuote: item.heritageQuote || '',
+    heritageImageUrl: resolveMediaUrl(item.heritageImageUrl),
+    heritageImageAlt: item.heritageImageAlt || 'Heritage craftsmanship',
+    heritageActive: Boolean(item.heritageActive),
+    faqs: Array.isArray(item.faqs) ? item.faqs : [],
+    privacyContent: Array.isArray(item.privacyContent) ? item.privacyContent : [],
+    termsContent: Array.isArray(item.termsContent) ? item.termsContent : [],
+    contactInfo: item.contactInfo && typeof item.contactInfo === 'object' ? item.contactInfo : {},
+    isActive: Boolean(item.isActive),
+  };
+}
+
+function normalizeProduct(bp) {
+  if (!bp) return null;
+  const priceNum = toPriceNumber(bp.discount_price ?? bp.price ?? bp.base_price);
+  const sortedImages = Array.isArray(bp.images)
+    ? [...bp.images].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
+    : [];
+  const primaryImgObj = sortedImages.find((img) => img.is_primary) || sortedImages[0];
+  const primaryImg = resolveMediaUrl(primaryImgObj?.image_url) ||
+    'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80';
+  const gallery = sortedImages.length
+    ? sortedImages.map((i) => resolveMediaUrl(i.image_url)).filter(Boolean)
+    : [primaryImg];
+
+  const categoryName = bp.category?.category_name || 'Sarees';
+  const defaultProductType = categoryName.toLowerCase().includes('suit') ? 'suit' : 'saree';
+
+  return {
+    id: String(bp.product_id),
+    title: bp.product_name,
+    subtitle: bp.subtitle || (bp.description ? bp.description.slice(0, 60) : 'Handcrafted heritage weave'),
+    description: bp.description || '',
+    price: priceNum,
+    formattedPrice: formatInr(priceNum),
+    stockQuantity: Number(bp.stock_quantity ?? 99),
+    rating: Number(bp.rating) || 4.8,
+    reviewCount: Number(bp.review_count) || 24,
+    badge: bp.badge || (bp.stock_quantity > 0 ? 'In Stock' : 'Sold Out'),
+    productType: bp.product_type || defaultProductType,
+    category: categoryName,
+    collectionGroup: bp.collection_group || categoryName,
+    fabric: bp.fabric || 'Silk',
+    color: bp.color || 'Maroon',
+    occasions: Array.isArray(bp.occasions) ? bp.occasions : [],
+    isFeatured: Boolean(bp.is_featured),
+    featuredOrder: Number(bp.featured_order) || Number(bp.product_id) || 0,
+    weave: bp.weave || '',
+    length: bp.length || '',
+    care: bp.care || '',
+    optionsLabel: bp.options_label || '',
+    options: Array.isArray(bp.options) ? bp.options : [],
+    image: primaryImg,
+    alt: primaryImgObj?.alt_text || bp.product_name || 'WeaveNest handcrafted piece',
+    gallery,
+    raw: bp,
+  };
+}
 
 const STORAGE_KEYS = {
-  CART: 'weavenest_cart_v1',
   WISHLIST: 'weavenest_wishlist_v1',
   ADDRESSES: 'weavenest_addresses_v1',
   ORDERS: 'weavenest_orders_v1',
@@ -12,19 +150,122 @@ const STORAGE_KEYS = {
   USER: 'weavenest_user_v1',
 };
 
-const DEFAULT_ADDRESSES = [
-  {
-    id: 'addr-default-1',
-    name: 'Arpit Rai',
-    line1: 'Vikas Khand, Gomti Nagar',
-    city: 'Lucknow',
-    state: 'Uttar Pradesh',
-    pincode: '226010',
-    country: 'India',
-    phone: '+91 98200 00000',
-    isDefault: true,
-  },
-];
+export const EMPTY_CART_SUMMARY = {
+  totalMrp: 0,
+  totalDiscount: 0,
+  subtotal: 0,
+  shipping: 0,
+  total: 0,
+  totalCount: 0,
+  freeShippingRemaining: 1999,
+};
+
+function normalizeCartSnapshot(res) {
+  if (!res || !res.success) {
+    return { cartId: null, items: [], summary: EMPTY_CART_SUMMARY };
+  }
+  const items = Array.isArray(res.data)
+    ? res.data.map((item) => {
+        const mrp = toPriceNumber(item.mrp);
+        const unitPrice = toPriceNumber(item.unit_price ?? item.mrp);
+        const qty = toQuantityNumber(item.quantity, 1);
+        const productId = String(item.product_id);
+
+        return {
+          cartItemId: item.cart_item_id,
+          id: productId,
+          cartKey: productId,
+          title: item.product_name || 'Handcrafted Weave',
+          subtitle: item.subtitle || '',
+          mrp,
+          price: unitPrice,
+          discountPercent: Number(item.discount_percent) || 0,
+          formattedPrice: formatInr(unitPrice),
+          qty,
+          lineTotal: toPriceNumber(item.item_total ?? unitPrice * qty),
+          availableStock: Number(item.stock_quantity ?? 99),
+          inStock: item.in_stock !== false,
+          image:
+            resolveMediaUrl(item.image_url) ||
+            'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80',
+        };
+      })
+    : [];
+
+  const s = res.summary || {};
+  const fallback = calculateCartTotals(items);
+
+  return {
+    cartId: res.cart_id || null,
+    items,
+    summary: {
+      totalMrp: s.total_mrp !== undefined ? toPriceNumber(s.total_mrp) : fallback.subtotal,
+      totalDiscount: s.total_discount !== undefined ? toPriceNumber(s.total_discount) : 0,
+      subtotal: s.subtotal !== undefined ? toPriceNumber(s.subtotal) : fallback.subtotal,
+      shipping: s.shipping !== undefined ? toPriceNumber(s.shipping) : fallback.shipping,
+      total: s.total !== undefined ? toPriceNumber(s.total) : fallback.total,
+      totalCount:
+        s.total_quantity !== undefined ? toQuantityNumber(s.total_quantity, 0) : fallback.totalCount,
+      freeShippingRemaining:
+        s.free_shipping_remaining !== undefined
+          ? toPriceNumber(s.free_shipping_remaining)
+          : fallback.freeShippingRemaining,
+      freeShippingThreshold:
+        s.free_shipping_threshold !== undefined
+          ? toPriceNumber(s.free_shipping_threshold)
+          : undefined,
+      standardShippingFee:
+        s.standard_shipping_fee !== undefined
+          ? toPriceNumber(s.standard_shipping_fee)
+          : undefined,
+    },
+  };
+}
+
+function mapAddressRecord(a) {
+  if (!a) return null;
+  return {
+    id: String(a.address_id || a.id),
+    address_id: a.address_id || a.id,
+    name: a.full_name || a.recipient_name || a.name || '',
+    phone: a.phone || '',
+    line1: a.address_line1 || a.line1 || a.street || '',
+    line2: a.address_line2 || a.line2 || '',
+    cityId: a.city_id || a.city?.city_id || null,
+    stateId: a.state_id || a.state?.state_id || null,
+    countryId: a.country_id || a.country?.country_id || null,
+    city: a.city_name || a.city?.city_name || (typeof a.city === 'string' ? a.city : ''),
+    state: a.state_name || a.state?.state_name || (typeof a.state === 'string' ? a.state : ''),
+    country:
+      a.country_name ||
+      a.country?.country_name ||
+      (typeof a.country === 'string' ? a.country : ''),
+    pincode: a.postal_code || a.pincode || '',
+    addressType: a.address_label || a.address_type || '',
+    latitude:
+      a.latitude !== null && a.latitude !== undefined && a.latitude !== ''
+        ? Number(a.latitude)
+        : null,
+    longitude:
+      a.longitude !== null && a.longitude !== undefined && a.longitude !== ''
+        ? Number(a.longitude)
+        : null,
+    formattedLocation: a.formatted_location || '',
+    isDefault: Boolean(a.is_default),
+  };
+}
+
+function formatAddressLine(addr) {
+  if (!addr) return '';
+  if (typeof addr === 'string') return addr.trim();
+  const street = [addr.line1, addr.line2].filter(Boolean).join(', ');
+  const cityPin = addr.city
+    ? `${addr.city}${addr.pincode ? ` - ${addr.pincode}` : ''}`
+    : addr.pincode || '';
+  const region = [addr.state, addr.country].filter(Boolean).join(', ');
+  const header = addr.name ? `${addr.name}${addr.phone ? ` (${addr.phone})` : ''}` : '';
+  return [header, street, cityPin, region].filter(Boolean).join(', ');
+}
 
 function safeRead(key, fallback) {
   try {
@@ -45,86 +286,799 @@ function safeWrite(key, value) {
   }
 }
 
+function persistAuthSession(res, fallback = {}) {
+  if (res?.token) {
+    window.localStorage.setItem('weavenest_token_v1', res.token);
+    window.localStorage.setItem('token', res.token);
+    document.cookie = `weavenest_token=${encodeURIComponent(res.token)}; Path=/; SameSite=Lax; Max-Age=604800`;
+  }
+  const user = normalizeUser(res.user || res.data || {}, fallback);
+  if (user) {
+    safeWrite(STORAGE_KEYS.USER, user);
+  }
+  return user;
+}
+
+function normalizeUser(rawUser, existing = {}) {
+  if (!rawUser) return null;
+  const email = rawUser.email || existing.email || '';
+  return {
+    id: rawUser.user_id || rawUser.id || existing.id,
+    user_id: rawUser.user_id || rawUser.id || existing.user_id,
+    name: rawUser.full_name || rawUser.name || existing.name || (email ? email.split('@')[0] : 'Customer'),
+    email,
+    phone: rawUser.phone ?? existing.phone ?? '',
+    role: rawUser.role || existing.role || 'customer',
+    isEmailVerified: Boolean(
+      rawUser.is_email_verified ?? rawUser.isEmailVerified ?? existing.isEmailVerified ?? false
+    ),
+    signedInAt: rawUser.created_at || existing.signedInAt || new Date().toISOString(),
+  };
+}
+
 export const storeService = {
+  hasAuthToken() {
+    try {
+      return Boolean(
+        window.localStorage.getItem('weavenest_token_v1') ||
+          window.localStorage.getItem('token')
+      );
+    } catch {
+      return false;
+    }
+  },
+
   getUser() {
-    return safeRead(STORAGE_KEYS.USER, null);
-  },
-
-  loginUser({ email, name }) {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const displayName =
-      String(name || '').trim() ||
-      cleanEmail
-        .split('@')[0]
-        .replace(/[._-]+/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase()) ||
-      'Weavenest Guest';
-    const user = {
-      id: `usr-${Date.now()}`,
-      name: displayName,
-      email: cleanEmail,
-      signedInAt: new Date().toISOString(),
-    };
-    safeWrite(STORAGE_KEYS.USER, user);
-    apiRequest('/auth/login', { method: 'POST', body: JSON.stringify({ email: cleanEmail }) }).catch(() => {});
+    const user = safeRead(STORAGE_KEYS.USER, null);
+    if (!user) return null;
+    try {
+      const token =
+        window.localStorage.getItem('weavenest_token_v1') ||
+        window.localStorage.getItem('token');
+      if (!token) return null;
+      document.cookie = `weavenest_token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=604800`;
+      if (!user.id && !user.user_id) {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        if (payload?.user_id) {
+          const hydrated = { ...user, id: payload.user_id, user_id: payload.user_id };
+          safeWrite(STORAGE_KEYS.USER, hydrated);
+          return hydrated;
+        }
+      }
+    } catch {
+      // Ignore malformed token
+    }
     return user;
   },
 
-  registerUser({ name, email }) {
+  async fetchCurrentUser() {
+    if (!this.hasAuthToken()) return null;
+    try {
+      const res = await apiRequest('/auth/me');
+      if (res && res.success && res.data) {
+        const user = normalizeUser(res.data, safeRead(STORAGE_KEYS.USER, {}));
+        safeWrite(STORAGE_KEYS.USER, user);
+        return { user, raw: res.data };
+      }
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        this.logoutUser();
+        return { expired: true, user: null };
+      }
+      console.warn('[Auth Sync Notice]:', err.message);
+    }
+    return null;
+  },
+
+  async loginUser({ email, password }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const user = {
-      id: `usr-${Date.now()}`,
-      name: String(name || '').trim() || 'Weavenest Member',
-      email: cleanEmail,
-      signedInAt: new Date().toISOString(),
-    };
-    safeWrite(STORAGE_KEYS.USER, user);
-    apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(user) }).catch(() => {});
-    return user;
+
+    const res = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: cleanEmail, password }),
+    });
+
+    if (res && res.success && res.token) {
+      return persistAuthSession(res, { email: cleanEmail });
+    }
+
+    throw new Error(res?.message || 'Login failed. Please check credentials.');
+  },
+
+  async requestPasswordReset(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const res = await apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: cleanEmail }),
+    });
+    if (res && res.success) {
+      return {
+        message: res.message || 'Password reset OTP sent.',
+        devVerificationCode: res.dev_verification_code || null,
+      };
+    }
+    throw new Error(res?.message || 'Could not initiate password reset.');
+  },
+
+  async resetPasswordWithOtp({ email, code, password, confirmPassword }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanCode = String(code || '').trim();
+    const res = await apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: cleanEmail,
+        code: cleanCode,
+        new_password: password,
+        confirm_password: confirmPassword !== undefined ? confirmPassword : password,
+      }),
+    });
+    if (res && res.success && res.token) {
+      return persistAuthSession(res, { email: cleanEmail });
+    }
+    throw new Error(res?.message || 'Could not reset password.');
+  },
+
+  async registerUser({ name, email, password, confirmPassword, phone }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanName = String(name || '').trim();
+    const cleanPhone = String(phone || '').trim();
+
+    const res = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        full_name: cleanName,
+        email: cleanEmail,
+        password,
+        confirm_password: confirmPassword !== undefined ? confirmPassword : password,
+        phone: cleanPhone || undefined,
+      }),
+    });
+
+    if (res && res.success && res.token) {
+      window.localStorage.setItem('weavenest_token_v1', res.token);
+      window.localStorage.setItem('token', res.token);
+      document.cookie = `weavenest_token=${encodeURIComponent(res.token)}; Path=/; SameSite=Lax; Max-Age=604800`;
+
+      const user = normalizeUser(res.user || res.data || {}, {
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+      });
+      safeWrite(STORAGE_KEYS.USER, user);
+      return {
+        ...user,
+        devVerificationCode: res.dev_verification_code || null,
+        emailDispatched: Boolean(res.email_verification_sent && !res.dev_verification_code),
+      };
+    }
+
+    throw new Error(res?.message || 'Registration failed. Please try again.');
+  },
+
+  async sendVerificationCode(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const res = await apiRequest('/auth/send-verification', {
+      method: 'POST',
+      body: JSON.stringify(cleanEmail ? { email: cleanEmail } : {}),
+    });
+    if (res && res.success) {
+      return {
+        message: res.message || 'Verification code sent.',
+        alreadyVerified: Boolean(res.already_verified),
+        emailDispatched: Boolean(!res.dev_verification_code),
+        devVerificationCode: res.dev_verification_code || null,
+      };
+    }
+    throw new Error(res?.message || 'Could not send verification code.');
+  },
+
+  async verifyEmailCode({ email, code }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanCode = String(code || '').trim();
+    const res = await apiRequest('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(cleanEmail ? { email: cleanEmail } : {}),
+        code: cleanCode,
+      }),
+    });
+    if (res && res.success) {
+      const existing = safeRead(STORAGE_KEYS.USER, null);
+      const rawVerified = res.data || res.user;
+      const updatedUser = rawVerified
+        ? normalizeUser(rawVerified, existing || {})
+        : existing
+        ? { ...existing, isEmailVerified: true }
+        : null;
+      if (updatedUser) {
+        safeWrite(STORAGE_KEYS.USER, updatedUser);
+      }
+      return {
+        user: updatedUser,
+        message: res.message || 'Email verified successfully.',
+      };
+    }
+    throw new Error(res?.message || 'Verification failed.');
+  },
+
+  async updateProfile({ name, phone, password, confirmPassword }) {
+    const body = {};
+    if (name !== undefined) body.full_name = String(name || '').trim();
+    if (phone !== undefined) body.phone = String(phone || '').trim() || null;
+    if (password !== undefined && String(password).length > 0) {
+      body.password = password;
+      body.confirm_password = confirmPassword !== undefined ? confirmPassword : password;
+    }
+
+    const res = await apiRequest('/auth/me', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+    if (res && res.success && res.data) {
+      const user = normalizeUser(res.data, safeRead(STORAGE_KEYS.USER, {}));
+      safeWrite(STORAGE_KEYS.USER, user);
+      return user;
+    }
+    throw new Error(res?.message || 'Could not update profile.');
   },
 
   logoutUser() {
     try {
       window.localStorage.removeItem(STORAGE_KEYS.USER);
+      window.localStorage.removeItem(STORAGE_KEYS.WISHLIST);
+      window.localStorage.removeItem(STORAGE_KEYS.ADDRESSES);
+      window.localStorage.removeItem(STORAGE_KEYS.ORDERS);
+      window.localStorage.removeItem('weavenest_token_v1');
+      window.localStorage.removeItem('token');
+      document.cookie = 'weavenest_token=; Path=/; Max-Age=0';
     } catch {
       // Ignore storage errors
     }
-    apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
     return null;
   },
 
-  getCart() {
-    return safeRead(STORAGE_KEYS.CART, []);
+  async fetchProducts({ limit = 50, isActive = true, isFeatured, occasion, sort = 'featured' } = {}) {
+    try {
+      const params = new URLSearchParams();
+      params.set('limit', String(limit));
+      if (isActive !== undefined) params.set('is_active', String(isActive));
+      if (isFeatured !== undefined) params.set('is_featured', String(isFeatured));
+      if (occasion) params.set('occasion', occasion);
+      if (sort) params.set('sort', sort);
+
+      const res = await apiRequest(`/products?${params.toString()}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        console.log(`[Products API]: Successfully fetched ${res.data.length} products from PostgreSQL.`);
+        return res.data.map(normalizeProduct).filter(Boolean);
+      }
+    } catch (err) {
+      console.warn('[Products API Notice]: Could not fetch live products:', err.message);
+    }
+    return [];
   },
 
-  saveCart(items) {
-    safeWrite(STORAGE_KEYS.CART, items);
-    apiRequest('/cart', { method: 'PUT', body: JSON.stringify({ items }) }).catch(() => {});
-    return items;
+  async fetchAdminOccasions() {
+    const res = await apiRequest('/occasions');
+    return Array.isArray(res?.data) ? res.data.map(normalizeOccasion).filter(Boolean) : [];
+  },
+
+  async fetchOccasions({ activeOnly = true } = {}) {
+    try {
+      const query = activeOnly ? '?isActive=true' : '';
+      const res = await apiRequest(`/occasions${query}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        return res.data
+          .map(normalizeOccasion)
+          .filter(Boolean)
+          .sort((a, b) => a.order - b.order);
+      }
+    } catch (err) {
+      console.warn('[Occasions API Notice]:', err.message);
+    }
+    return [];
+  },
+
+  async fetchOccasionById(id) {
+    const res = await apiRequest(`/occasions/${id}`);
+    return res?.data ? normalizeOccasion(res.data) : null;
+  },
+
+  async createOccasion(payload) {
+    const res = await apiRequest('/occasions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeOccasion(res.data) : null;
+  },
+
+  async updateOccasion(id, payload) {
+    const res = await apiRequest(`/occasions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeOccasion(res.data) : null;
+  },
+
+  async deleteOccasion(id) {
+    return apiRequest(`/occasions/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async fetchCategories() {
+    try {
+      const res = await apiRequest('/categories?is_active=true');
+      if (res && res.success && Array.isArray(res.data)) {
+        return res.data;
+      }
+    } catch (err) {
+      console.warn('[Categories API Notice]:', err.message);
+    }
+    return [];
+  },
+
+  async fetchAdminCategories() {
+    const res = await apiRequest('/categories');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createCategory(payload) {
+    const res = await apiRequest('/categories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async updateCategory(id, payload) {
+    const res = await apiRequest(`/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async toggleCategoryStatus(id) {
+    const res = await apiRequest(`/categories/${id}/status`, {
+      method: 'PATCH',
+    });
+    return res?.data || null;
+  },
+
+  async deleteCategory(id) {
+    return apiRequest(`/categories/${id}`, { method: 'DELETE' });
+  },
+
+  async uploadImage(file) {
+    return uploadImageFile(file);
+  },
+
+  async fetchAdminBrands() {
+    const res = await apiRequest('/brands');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createBrand(payload) {
+    const res = await apiRequest('/brands', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async updateBrand(id, payload) {
+    const res = await apiRequest(`/brands/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async toggleBrandStatus(id) {
+    const res = await apiRequest(`/brands/${id}/status`, {
+      method: 'PATCH',
+    });
+    return res?.data || null;
+  },
+
+  async deleteBrand(id) {
+    return apiRequest(`/brands/${id}`, { method: 'DELETE' });
+  },
+
+  async fetchAdminProducts({ limit = 100 } = {}) {
+    const res = await apiRequest(`/products?limit=${limit}&sort=featured`);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createProduct(payload) {
+    const res = await apiRequest('/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async updateProduct(id, payload) {
+    const res = await apiRequest(`/products/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async toggleProductStatus(id) {
+    const res = await apiRequest(`/products/${id}/status`, {
+      method: 'PATCH',
+    });
+    return res?.data || null;
+  },
+
+  async deleteProduct(id) {
+    return apiRequest(`/products/${id}`, { method: 'DELETE' });
+  },
+
+  async fetchAdminOrders({ limit = 100 } = {}) {
+    const res = await apiRequest(`/orders?limit=${limit}`);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async updateOrderStatus(id, order_status) {
+    const res = await apiRequest(`/orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ order_status }),
+    });
+    return res?.data || null;
+  },
+
+  async updateOrderPaymentStatus(id, payment_status) {
+    const res = await apiRequest(`/orders/${id}/payment-status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ payment_status }),
+    });
+    return res?.data || null;
+  },
+
+  async deleteOrder(id) {
+    return apiRequest(`/orders/${id}`, { method: 'DELETE' });
+  },
+
+  async fetchAdminUsers() {
+    const res = await apiRequest('/users');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createAdminUser(payload) {
+    const res = await apiRequest('/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async updateAdminUser(id, payload) {
+    const res = await apiRequest(`/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async deleteAdminUser(id) {
+    return apiRequest(`/users/${id}`, { method: 'DELETE' });
+  },
+
+  async fetchBanners() {
+    try {
+      const res = await apiRequest('/banners');
+      if (res && res.success && Array.isArray(res.data)) {
+        console.log(`[Banners API]: Fetched ${res.data.length} banners.`);
+        return res.data;
+      }
+    } catch (err) {
+      console.warn('[Banners API Notice]:', err.message);
+    }
+    return [];
+  },
+
+  async fetchAdminSliders() {
+    const res = await apiRequest('/home-sliders');
+    return Array.isArray(res?.data) ? res.data.map(normalizeHomeSlider).filter(Boolean) : [];
+  },
+
+  async fetchHomeSliders({ activeOnly = true } = {}) {
+    try {
+      const query = activeOnly ? '?isActive=true' : '';
+      const res = await apiRequest(`/home-sliders${query}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        return res.data
+          .map(normalizeHomeSlider)
+          .filter(Boolean)
+          .sort((a, b) => a.order - b.order);
+      }
+    } catch (err) {
+      console.warn('[Home Sliders API Notice]:', err.message);
+    }
+    return [];
+  },
+
+  async fetchHomeSliderById(id) {
+    const res = await apiRequest(`/home-sliders/${id}`);
+    return res?.data ? normalizeHomeSlider(res.data) : null;
+  },
+
+  async createHomeSlider(payload) {
+    const res = await apiRequest('/home-sliders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeHomeSlider(res.data) : null;
+  },
+
+  async updateHomeSlider(id, payload) {
+    const res = await apiRequest(`/home-sliders/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeHomeSlider(res.data) : null;
+  },
+
+  async deleteHomeSlider(id) {
+    return apiRequest(`/home-sliders/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async fetchBlogs() {
+    try {
+      const res = await apiRequest('/blogs');
+      if (res && res.success && Array.isArray(res.data)) {
+        console.log(`[Blogs API]: Fetched ${res.data.length} blogs.`);
+        return res.data;
+      }
+    } catch (err) {
+      console.warn('[Blogs API Notice]:', err.message);
+    }
+    return [];
+  },
+
+  async fetchCart() {
+    try {
+      const res = await apiRequest('/cart/current');
+      return normalizeCartSnapshot(res);
+    } catch (err) {
+      console.warn('[Cart API Notice]:', err.message);
+      return { cartId: null, items: [], summary: EMPTY_CART_SUMMARY };
+    }
+  },
+
+  async addToCartBackend({ productId, quantity = 1, mode = 'add' }) {
+    const parsedProductId = parseInt(productId, 10);
+    if (Number.isNaN(parsedProductId)) {
+      throw new Error('Invalid product ID for cart');
+    }
+    const res = await apiRequest('/cart', {
+      method: 'POST',
+      body: JSON.stringify({
+        product_id: parsedProductId,
+        quantity: toQuantityNumber(quantity, 1),
+        mode,
+      }),
+    });
+    return normalizeCartSnapshot(res);
+  },
+
+  async updateCartQtyBackend(cartItemId, quantity) {
+    if (!cartItemId) {
+      throw new Error('Missing cartItemId');
+    }
+    const safeQty = toQuantityNumber(quantity, 0);
+    if (safeQty <= 0) {
+      return this.removeCartItemBackend(cartItemId);
+    }
+    const res = await apiRequest(`/cart/${cartItemId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ quantity: safeQty }),
+    });
+    return normalizeCartSnapshot(res);
+  },
+
+  async removeCartItemBackend(cartItemId) {
+    if (!cartItemId) {
+      throw new Error('Missing cartItemId');
+    }
+    const res = await apiRequest(`/cart/${cartItemId}`, { method: 'DELETE' });
+    return normalizeCartSnapshot(res);
+  },
+
+  async clearCartBackend() {
+    const res = await apiRequest('/cart/current', { method: 'DELETE' });
+    return normalizeCartSnapshot(res);
   },
 
   getWishlist() {
     return safeRead(STORAGE_KEYS.WISHLIST, []);
   },
 
+  async fetchWishlist(userId) {
+    if (!userId) return this.getWishlist();
+    try {
+      const res = await apiRequest(`/wishlist/${userId}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        const ids = res.data.map((item) => String(item.product_id || item.product?.product_id));
+        safeWrite(STORAGE_KEYS.WISHLIST, ids);
+        console.log(`[Wishlist API]: Synced ${ids.length} items from PostgreSQL.`);
+        return ids;
+      }
+    } catch (err) {
+      console.warn('[Wishlist API Notice]:', err.message);
+    }
+    return this.getWishlist();
+  },
+
+  async toggleWishlistBackend(userId, productId) {
+    if (!userId || !productId) return null;
+    try {
+      const res = await apiRequest('/wishlist', {
+        method: 'POST',
+        body: JSON.stringify({
+          user_id: userId,
+          product_id: parseInt(productId, 10),
+        }),
+      });
+      console.log('[Wishlist API]: Toggled wishlist item:', res);
+      return res;
+    } catch (err) {
+      console.warn('[Wishlist API Error]:', err.message);
+      return null;
+    }
+  },
+
   saveWishlist(ids) {
     safeWrite(STORAGE_KEYS.WISHLIST, ids);
-    apiRequest('/wishlist', { method: 'PUT', body: JSON.stringify({ ids }) }).catch(() => {});
     return ids;
   },
 
   getAddresses() {
-    const list = safeRead(STORAGE_KEYS.ADDRESSES, null);
-    if (!Array.isArray(list) || list.length === 0) {
-      safeWrite(STORAGE_KEYS.ADDRESSES, DEFAULT_ADDRESSES);
-      return DEFAULT_ADDRESSES;
+    const list = safeRead(STORAGE_KEYS.ADDRESSES, []);
+    if (!Array.isArray(list)) return [];
+    const cleaned = list.filter(
+      (a) => a && a.id !== 'addr-default-1' && a.name !== 'Arpit Rai'
+    );
+    if (cleaned.length !== list.length) {
+      safeWrite(STORAGE_KEYS.ADDRESSES, cleaned);
     }
-    return list;
+    return cleaned;
+  },
+
+  async fetchAddresses(userId) {
+    if (!userId) return this.getAddresses();
+    try {
+      const res = await apiRequest(`/addresses/user/${userId}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map(mapAddressRecord).filter(Boolean);
+        safeWrite(STORAGE_KEYS.ADDRESSES, mapped);
+        console.log(`[Addresses API]: Synced ${mapped.length} addresses from PostgreSQL.`);
+        return mapped;
+      }
+    } catch (err) {
+      console.warn('[Addresses API Notice]:', err.message);
+    }
+    return this.getAddresses();
+  },
+
+  async createAddressBackend(userId, addr) {
+    if (!userId) {
+      throw new Error('Please sign in to save your shipping address.');
+    }
+
+    const payload = {
+      user_id: parseInt(userId, 10),
+      full_name: String(addr.name || '').trim(),
+      phone: String(addr.phone || '').trim(),
+      address_line1: String(addr.line1 || '').trim(),
+      address_line2: String(addr.line2 || '').trim() || null,
+      country_id: addr.countryId ? parseInt(addr.countryId, 10) : null,
+      state_id: addr.stateId ? parseInt(addr.stateId, 10) : null,
+      city_id: addr.cityId ? parseInt(addr.cityId, 10) : null,
+      city_name: String(addr.city || '').trim() || null,
+      state_name: String(addr.state || '').trim() || null,
+      country_name: String(addr.country || '').trim() || null,
+      postal_code: String(addr.pincode || '').trim(),
+      address_label: String(addr.addressType || '').trim().toUpperCase() || null,
+      latitude:
+        addr.latitude !== undefined && addr.latitude !== null && addr.latitude !== ''
+          ? Number(addr.latitude)
+          : null,
+      longitude:
+        addr.longitude !== undefined && addr.longitude !== null && addr.longitude !== ''
+          ? Number(addr.longitude)
+          : null,
+      formatted_location: addr.formattedLocation ? String(addr.formattedLocation).trim() : null,
+      is_default: Boolean(addr.isDefault),
+    };
+
+    const res = await apiRequest('/addresses', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (res && res.success && res.data) {
+      const created = mapAddressRecord(res.data);
+      const synced = await this.fetchAddresses(userId);
+      return { created, addresses: synced };
+    }
+
+    throw new Error(res?.message || 'Could not save address.');
+  },
+
+  async updateAddressBackend(addressId, userId, addr) {
+    if (!userId) {
+      throw new Error('Please sign in to update your shipping address.');
+    }
+    if (!addressId) {
+      throw new Error('Address ID is required.');
+    }
+
+    const payload = {
+      user_id: parseInt(userId, 10),
+      full_name: String(addr.name || '').trim(),
+      phone: String(addr.phone || '').trim(),
+      address_line1: String(addr.line1 || '').trim(),
+      address_line2: String(addr.line2 || '').trim() || null,
+      country_id: addr.countryId ? parseInt(addr.countryId, 10) : null,
+      state_id: addr.stateId ? parseInt(addr.stateId, 10) : null,
+      city_id: addr.cityId ? parseInt(addr.cityId, 10) : null,
+      city_name: String(addr.city || '').trim() || null,
+      state_name: String(addr.state || '').trim() || null,
+      country_name: String(addr.country || '').trim() || null,
+      postal_code: String(addr.pincode || '').trim(),
+      address_label: String(addr.addressType || '').trim().toUpperCase() || null,
+      latitude:
+        addr.latitude !== undefined && addr.latitude !== null && addr.latitude !== ''
+          ? Number(addr.latitude)
+          : null,
+      longitude:
+        addr.longitude !== undefined && addr.longitude !== null && addr.longitude !== ''
+          ? Number(addr.longitude)
+          : null,
+      formatted_location: addr.formattedLocation ? String(addr.formattedLocation).trim() : null,
+      is_default: Boolean(addr.isDefault),
+    };
+
+    const res = await apiRequest(`/addresses/${addressId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+
+    if (res && res.success && res.data) {
+      const updated = mapAddressRecord(res.data);
+      const synced = await this.fetchAddresses(userId);
+      return { updated, addresses: synced };
+    }
+
+    throw new Error(res?.message || 'Could not update address.');
+  },
+
+  async deleteAddressBackend(addressId, userId) {
+    if (!addressId) {
+      throw new Error('Address ID is required.');
+    }
+    const res = await apiRequest(`/addresses/${addressId}`, {
+      method: 'DELETE',
+    });
+    if (!res?.success) {
+      throw new Error(res?.message || 'Could not delete address.');
+    }
+    if (userId) {
+      return this.fetchAddresses(userId);
+    }
+    const updated = this.getAddresses().filter((a) => String(a.id) !== String(addressId));
+    this.saveAddresses(updated);
+    return updated;
   },
 
   saveAddresses(addresses) {
     safeWrite(STORAGE_KEYS.ADDRESSES, addresses);
-    apiRequest('/addresses', { method: 'PUT', body: JSON.stringify({ addresses }) }).catch(() => {});
     return addresses;
   },
 
@@ -132,36 +1086,290 @@ export const storeService = {
     return safeRead(STORAGE_KEYS.ORDERS, []);
   },
 
-  placeOrder({ items, address, paymentMethod, subtotal, shipping, total }) {
+  async fetchOrders(userId) {
+    if (!userId) return this.getOrders();
+    try {
+      const res = await apiRequest(`/orders/user/${userId}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((o) => ({
+          id: o.order_number || `WN-${o.order_id}`,
+          createdAt: o.created_at || o.createdAt,
+          status: o.order_status || 'Confirmed',
+          total: Number(o.total_amount || 0),
+          paymentMethod: o.payment_method || 'cod',
+          shipping: Number(o.shipping_charge || 0),
+          items: (o.items || []).map((i) => ({
+            id: String(i.product_id),
+            title: i.product?.product_name || `Product #${i.product_id}`,
+            qty: i.quantity,
+            price: Number(i.unit_price || 0),
+          })),
+        }));
+        safeWrite(STORAGE_KEYS.ORDERS, mapped);
+        console.log(`[Orders API]: Synced ${mapped.length} orders from PostgreSQL.`);
+        return mapped;
+      }
+    } catch (err) {
+      console.warn('[Orders API Notice]:', err.message);
+    }
+    return this.getOrders();
+  },
+
+  async placeOrder({ userId, items, address, billingAddress, paymentMethod }) {
+    if (!userId) {
+      throw new Error('Please sign in to place your order.');
+    }
+
+    const safeItems = Array.isArray(items) ? items : [];
+    const resolvedBilling = billingAddress || address;
+
+    const backendItems = safeItems
+      .map((i) => ({
+        product_id: parseInt(i.id || i.product_id, 10),
+        quantity: toQuantityNumber(i.qty ?? i.quantity, 1),
+      }))
+      .filter((i) => !Number.isNaN(i.product_id));
+
+    if (backendItems.length === 0) {
+      throw new Error('Your cart is empty.');
+    }
+
+    const shippingStr = formatAddressLine(address);
+    const billingStr = formatAddressLine(resolvedBilling) || shippingStr;
+
+    if (!shippingStr) {
+      throw new Error('Shipping address is required.');
+    }
+
+    const res = await apiRequest('/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        user_id: parseInt(userId, 10),
+        items: backendItems,
+        shipping_address: shippingStr,
+        shipping_address_id: address?.address_id || address?.id || null,
+        shipping_latitude:
+          address?.latitude !== undefined && address?.latitude !== null
+            ? Number(address.latitude)
+            : null,
+        shipping_longitude:
+          address?.longitude !== undefined && address?.longitude !== null
+            ? Number(address.longitude)
+            : null,
+        billing_address: billingStr,
+        payment_method: paymentMethod || undefined,
+      }),
+    });
+
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.message || 'Could not place your order.');
+    }
+
+    const backendOrder = res.data;
     const order = {
-      id: `WN-${Math.floor(100000 + Math.random() * 900000)}`,
-      createdAt: new Date().toISOString(),
-      status: 'Confirmed',
-      items,
+      id: backendOrder.order_number,
+      orderId: backendOrder.order_id,
+      createdAt: backendOrder.created_at || new Date().toISOString(),
+      status: backendOrder.order_status,
+      items: safeItems,
       address,
-      paymentMethod,
-      subtotal,
-      shipping,
-      total,
+      shippingAddressId: backendOrder.shipping_address_id || address?.address_id || null,
+      shippingLatitude:
+        backendOrder.shipping_latitude !== null && backendOrder.shipping_latitude !== undefined
+          ? Number(backendOrder.shipping_latitude)
+          : address?.latitude ?? null,
+      shippingLongitude:
+        backendOrder.shipping_longitude !== null && backendOrder.shipping_longitude !== undefined
+          ? Number(backendOrder.shipping_longitude)
+          : address?.longitude ?? null,
+      billingAddress: resolvedBilling,
+      shippingAddressText: backendOrder.shipping_address,
+      billingAddressText: backendOrder.billing_address || backendOrder.shipping_address,
+      paymentMethod: backendOrder.payment_method,
+      subtotal: toPriceNumber(backendOrder.subtotal),
+      shipping: toPriceNumber(backendOrder.shipping_charge),
+      total: toPriceNumber(backendOrder.total_amount),
     };
-    const nextOrders = [order, ...this.getOrders()];
-    safeWrite(STORAGE_KEYS.ORDERS, nextOrders);
-    safeWrite(STORAGE_KEYS.CART, []);
-    apiRequest('/orders', { method: 'POST', body: JSON.stringify(order) }).catch(() => {});
+
+    await this.fetchOrders(userId);
     return order;
   },
 
-  subscribeNewsletter(email) {
-    const existing = safeRead(STORAGE_KEYS.NEWSLETTER, []);
-    if (!existing.includes(email)) {
-      safeWrite(STORAGE_KEYS.NEWSLETTER, [...existing, email]);
+  async fetchCheckoutBootstrap(userId) {
+    const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+    const res = await apiRequest(`/checkout/bootstrap${query}`);
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.message || 'Could not load dynamic checkout data.');
     }
-    apiRequest('/newsletter', { method: 'POST', body: JSON.stringify({ email }) }).catch(() => {});
-    return { ok: true, email };
+    const raw = res.data;
+    const cartMapped = raw.cart
+      ? normalizeCartSnapshot({
+          success: true,
+          cart_id: raw.cart.cart_id,
+          summary: raw.cart.summary,
+          data: raw.cart.items,
+        })
+      : { cartId: null, items: [], summary: null };
+
+    const cfg = raw.config
+      ? {
+          checkoutTitle: raw.config.checkout_title,
+          currencyCode: raw.config.currency_code,
+          currencySymbol: raw.config.currency_symbol,
+          freeShippingThreshold: Number(raw.config.free_shipping_threshold || 0),
+          standardShippingFee: Number(raw.config.standard_shipping_fee || 0),
+          securePaymentNote: raw.config.secure_payment_note,
+          paymentMethods: Array.isArray(raw.config.payment_methods) ? raw.config.payment_methods : [],
+          addressTypes: Array.isArray(raw.config.address_types) ? raw.config.address_types : [],
+        }
+      : null;
+
+    const mappedAddresses = Array.isArray(raw.addresses)
+      ? raw.addresses.map(mapAddressRecord).filter(Boolean)
+      : [];
+    safeWrite(STORAGE_KEYS.ADDRESSES, mappedAddresses);
+
+    return {
+      config: cfg,
+      countries: Array.isArray(raw.countries) ? raw.countries : [],
+      cart: cartMapped,
+      addresses: mappedAddresses,
+      user: raw.user ? normalizeUser(raw.user) : null,
+    };
+  },
+
+  async fetchCountries() {
+    const res = await apiRequest('/countries?is_active=true');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async fetchStates(countryId) {
+    if (!countryId) return [];
+    const res = await apiRequest(`/states?country_id=${encodeURIComponent(countryId)}&is_active=true`);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async fetchCities(stateId) {
+    if (!stateId) return [];
+    const res = await apiRequest(`/cities?state_id=${encodeURIComponent(stateId)}&is_active=true`);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async reverseGeocode(lat, lng) {
+    const res = await apiRequest(
+      `/checkout/reverse-geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+    );
+    return res?.data || null;
+  },
+
+  async searchLocation(query) {
+    if (!query || String(query).trim().length < 2) return [];
+    const res = await apiRequest(`/checkout/search-location?q=${encodeURIComponent(query.trim())}`);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async fetchFooterConfig() {
+    try {
+      const res = await apiRequest('/footer/active');
+      if (res && res.success && res.data) {
+        return normalizeFooterConfig(res.data);
+      }
+    } catch (err) {
+      console.warn('[Footer API Notice]:', err.message);
+    }
+    return null;
+  },
+
+  async fetchFooterById(id) {
+    const res = await apiRequest(`/footer/${id}`);
+    return res?.data ? normalizeFooterConfig(res.data) : null;
+  },
+
+  async createFooterConfig(payload) {
+    const res = await apiRequest('/footer', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeFooterConfig(res.data) : null;
+  },
+
+  async updateFooterConfig(id, payload) {
+    const res = await apiRequest(`/footer/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeFooterConfig(res.data) : null;
+  },
+
+  async deleteFooterConfig(id) {
+    return apiRequest(`/footer/${id}`, { method: 'DELETE' });
+  },
+
+  async fetchSiteConfig() {
+    try {
+      const res = await apiRequest('/site-config/active');
+      if (res && res.success && res.data) {
+        return normalizeSiteConfig(res.data);
+      }
+    } catch (err) {
+      console.warn('[SiteConfig API Notice]:', err.message);
+    }
+    return null;
+  },
+
+  async fetchSiteConfigById(id) {
+    const res = await apiRequest(`/site-config/${id}`);
+    return res?.data ? normalizeSiteConfig(res.data) : null;
+  },
+
+  async createSiteConfig(payload) {
+    const res = await apiRequest('/site-config', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeSiteConfig(res.data) : null;
+  },
+
+  async updateSiteConfig(id, payload) {
+    const res = await apiRequest(`/site-config/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res?.data ? normalizeSiteConfig(res.data) : null;
+  },
+
+  async deleteSiteConfig(id) {
+    return apiRequest(`/site-config/${id}`, { method: 'DELETE' });
+  },
+
+  async fetchAdminNewsletters() {
+    const res = await apiRequest('/newsletter');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async deleteNewsletterSubscriber(id) {
+    return apiRequest(`/newsletter/${id}`, { method: 'DELETE' });
+  },
+
+  async subscribeNewsletter(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    try {
+      await apiRequest('/newsletter', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+    } catch (err) {
+      console.warn('[Newsletter API Notice]:', err.message);
+    }
+
+    const existing = safeRead(STORAGE_KEYS.NEWSLETTER, []);
+    if (!existing.includes(cleanEmail)) {
+      safeWrite(STORAGE_KEYS.NEWSLETTER, [...existing, cleanEmail]);
+    }
+    return { ok: true, email: cleanEmail };
   },
 
   submitContactMessage(payload) {
-    apiRequest('/contact', { method: 'POST', body: JSON.stringify(payload) }).catch(() => {});
     return { ok: true };
   },
 

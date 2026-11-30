@@ -1,8 +1,7 @@
 import React from 'react';
-import { OCCASIONS } from '../data/catalog';
 import { ArrowRightIcon } from './Icons';
 
-export default function OccasionSection({ onSelectOccasion }) {
+export default function OccasionSection({ occasions = [], onSelectOccasion }) {
   return (
     <section className="occasion-section" id="occasions" aria-labelledby="occasion-heading">
       <div className="container">
@@ -15,14 +14,14 @@ export default function OccasionSection({ onSelectOccasion }) {
         </div>
 
         <div className="occasion-grid">
-          {OCCASIONS.map((occasion) => (
+          {occasions.map((occasion) => (
             <button
               key={occasion.id}
               type="button"
               className="occasion-card"
               onClick={() =>
                 onSelectOccasion({
-                  occasion: occasion.filter,
+                  occasion: occasion.filterKey,
                   title: occasion.title,
                   subtitle: occasion.subtitle,
                 })
@@ -30,8 +29,8 @@ export default function OccasionSection({ onSelectOccasion }) {
               aria-label={`Shop ${occasion.title}`}
             >
               <img
-                src={occasion.image}
-                alt={occasion.alt}
+                src={occasion.imageUrl}
+                alt={occasion.altText || occasion.title}
                 className="occasion-card-img"
                 loading="lazy"
               />

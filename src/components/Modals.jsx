@@ -1,9 +1,11 @@
 import React, { useEffect } from 'react';
 import { CloseIcon, ArrowRightIcon } from './Icons';
+import { calculateCartTotals, toPriceNumber, toQuantityNumber } from '../utils/pricing';
 
 export function BagDrawer({
   open,
   items,
+  summary,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -25,9 +27,7 @@ export function BagDrawer({
 
   if (!open) return null;
 
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const freeShippingRemaining = Math.max(0, 1999 - subtotal);
-  const totalCount = items.reduce((s, i) => s + i.qty, 0);
+  const { subtotal, freeShippingRemaining, totalCount } = summary || calculateCartTotals(items);
 
   return (
     <div
@@ -77,30 +77,11 @@ export function BagDrawer({
                           Remove
                         </button>
                       </div>
-                      <p className="drawer-item-sub">
-                        {item.subtitle || item.color}
-                        {item.selectedOption ? ` • ${item.selectedOption}` : ''}
-                      </p>
+                      <p className="drawer-item-sub">{item.subtitle || item.color}</p>
                       <div className="drawer-item-bottom">
-                        <div className="qty-stepper">
-                          <button
-                            type="button"
-                            aria-label="Decrease quantity"
-                            onClick={() => onUpdateQty(key, item.qty - 1)}
-                          >
-                            &minus;
-                          </button>
-                          <span>{item.qty}</span>
-                          <button
-                            type="button"
-                            aria-label="Increase quantity"
-                            onClick={() => onUpdateQty(key, item.qty + 1)}
-                          >
-                            +
-                          </button>
-                        </div>
+                        <span className="qty-fixed-badge">Qty: 1</span>
                         <span className="drawer-item-price">
-                          &#8377;{(item.price * item.qty).toLocaleString('en-IN')}
+                          &#8377;{toPriceNumber(item.price).toLocaleString('en-IN')}
                         </span>
                       </div>
                     </div>

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { BRAND_ASSETS } from '../data/catalog';
 import { storeService } from '../services/storeService';
 import {
   ArrowRightIcon,
@@ -11,96 +10,100 @@ import {
   SocialLinkedInIcon,
 } from './Icons';
 
-export default function Footer({ onNavigate, onNotify }) {
+const SOCIAL_ICON_MAP = {
+  instagram: SocialInstagramIcon,
+  youtube: SocialYouTubeIcon,
+  pinterest: SocialPinterestIcon,
+  facebook: SocialFacebookIcon,
+  linkedin: SocialLinkedInIcon,
+};
+
+export default function Footer({ config, onNavigate, onNotify }) {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const handleSubscribe = (e) => {
+  if (!config) {
+    return <footer className="site-footer" aria-busy="true" />;
+  }
+
+  const handleSubscribe = async (e) => {
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       onNotify('Please enter a valid email address.');
       return;
     }
-    storeService.subscribeNewsletter(trimmed);
+    await storeService.subscribeNewsletter(trimmed);
     setSubscribed(true);
     setEmail('');
     onNotify('Welcome to The Weavenest family! You are subscribed.');
   };
+
+  const handleLinkClick = (item) => {
+    if (!item?.route) return;
+    if (/^https?:\/\//i.test(item.route)) {
+      window.open(item.route, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    onNavigate(item.route);
+  };
+
+  const taglineLines = String(config.tagline || '').split('\n');
 
   return (
     <footer className="site-footer">
       <div className="container footer-top-grid">
         <div className="footer-brand-col">
           <a
-            href="#/"
+            href="/"
             aria-label="The Weavenest Home"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
           >
-            <img
-              src={BRAND_ASSETS.logoFooter}
-              alt="WeaveNest — The tradition of threads"
-              className="footer-logo-img"
-            />
+            {config.logoUrl && (
+              <img
+                src={config.logoUrl}
+                alt={config.logoAlt}
+                className="footer-logo-img"
+              />
+            )}
           </a>
           <span className="footer-brand-divider" aria-hidden="true" />
           <p className="footer-brand-tagline">
-            Timeless Indian wear,
-            <br />
-            crafted for today&rsquo;s you.
+            {taglineLines.map((line, idx) => (
+              <React.Fragment key={idx}>
+                {line}
+                {idx < taglineLines.length - 1 && <br />}
+              </React.Fragment>
+            ))}
           </p>
         </div>
 
         <div className="footer-links-pair">
-          <div className="footer-links-col">
-            <h3 className="footer-col-heading">Customer Care</h3>
-            <ul className="footer-link-list">
-              {[
-                { label: 'Shipping & Delivery', route: '/shipping' },
-                { label: 'Returns & Exchange', route: '/returns' },
-                { label: 'FAQs', route: '/faqs' },
-                { label: 'Contact Us', route: '/contact' },
-              ].map((item) => (
-                <li key={item.route}>
-                  <button
-                    type="button"
-                    className="footer-link-btn"
-                    onClick={() => onNavigate(item.route)}
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="footer-links-col">
-            <h3 className="footer-col-heading">About Us</h3>
-            <ul className="footer-link-list">
-              {[
-                { label: 'Our Story', route: '/our-story' },
-                { label: 'Our Craft', route: '/our-craft' },
-                { label: 'Blog', route: '/blog' },
-              ].map((item) => (
-                <li key={item.route}>
-                  <button
-                    type="button"
-                    className="footer-link-btn"
-                    onClick={() => onNavigate(item.route)}
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {(config.linkColumns || []).map((col) => (
+            <div key={col.heading} className="footer-links-col">
+              <h3 className="footer-col-heading">{col.heading}</h3>
+              <ul className="footer-link-list">
+                {(col.links || []).map((item) => (
+                  <li key={`${col.heading}-${item.route}-${item.label}`}>
+                    <button
+                      type="button"
+                      className="footer-link-btn"
+                      onClick={() => handleLinkClick(item)}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
         <div className="footer-newsletter-col">
-          <h3 className="footer-col-heading">Join our family</h3>
+          <h3 className="footer-col-heading">{config.newsletterHeading}</h3>
           <form className="newsletter-form" onSubmit={handleSubscribe} noValidate>
             <label htmlFor="newsletter-email" className="sr-only">
               Email address
@@ -109,7 +112,9 @@ export default function Footer({ onNavigate, onNotify }) {
               id="newsletter-email"
               type="email"
               className="newsletter-input"
-              placeholder={subscribed ? 'Thank you for joining us' : 'Enter your email address'}
+              placeholder={
+                subscribed ? config.newsletterSuccessText : config.newsletterPlaceholder
+              }
               value={email}
               onChange={(e) => {
                 setSubscribed(false);
@@ -124,43 +129,56 @@ export default function Footer({ onNavigate, onNotify }) {
               <ArrowRightIcon size={16} />
             </button>
           </form>
-          <p className="footer-shipping-note">
-            <TruckIcon size={16} />
-            <span>Free shipping on orders over &#8377;1,999</span>
-          </p>
+          {config.shippingNote && (
+            <p className="footer-shipping-note">
+              <TruckIcon size={16} />
+              <span>{config.shippingNote}</span>
+            </p>
+          )}
         </div>
       </div>
 
       <div className="container footer-bottom-bar">
         <div className="footer-socials" aria-label="Social media">
-          <a href="#instagram" aria-label="Instagram" onClick={(e) => { e.preventDefault(); onNotify('Follow @theweavenest on Instagram'); }}>
-            <SocialInstagramIcon />
-          </a>
-          <a href="#youtube" aria-label="YouTube" onClick={(e) => { e.preventDefault(); onNotify('Watch our craft stories on YouTube'); }}>
-            <SocialYouTubeIcon />
-          </a>
-          <a href="#pinterest" aria-label="Pinterest" onClick={(e) => { e.preventDefault(); onNotify('Explore festive lookbooks on Pinterest'); }}>
-            <SocialPinterestIcon />
-          </a>
-          <a href="#facebook" aria-label="Facebook" onClick={(e) => { e.preventDefault(); onNotify('Connect with The Weavenest on Facebook'); }}>
-            <SocialFacebookIcon />
-          </a>
-          <a href="#linkedin" aria-label="LinkedIn" onClick={(e) => { e.preventDefault(); onNotify('The Weavenest on LinkedIn'); }}>
-            <SocialLinkedInIcon />
-          </a>
+          {(config.socialLinks || []).map((social) => {
+            const IconComponent =
+              SOCIAL_ICON_MAP[String(social.platform || '').toLowerCase()];
+            if (!IconComponent) return null;
+            const isExternal = /^https?:\/\//i.test(social.url || '');
+            return (
+              <a
+                key={`${social.platform}-${social.label}`}
+                href={social.url || `#${social.platform}`}
+                aria-label={social.label || social.platform}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
+                onClick={(e) => {
+                  if (!isExternal) {
+                    e.preventDefault();
+                    if (social.toastMessage) {
+                      onNotify(social.toastMessage);
+                    }
+                  }
+                }}
+              >
+                <IconComponent />
+              </a>
+            );
+          })}
           <span className="footer-social-sep" aria-hidden="true" />
         </div>
 
-        <p className="footer-copyright">&copy; 2026 The Weavenest. All rights reserved.</p>
+        <p className="footer-copyright">{config.copyrightText}</p>
 
         <div className="footer-legal-links">
-          <button type="button" onClick={() => onNavigate('/privacy-policy')}>
-            Privacy Policy
-          </button>
-          <span aria-hidden="true">|</span>
-          <button type="button" onClick={() => onNavigate('/terms')}>
-            Terms &amp; Conditions
-          </button>
+          {(config.legalLinks || []).map((legal, idx) => (
+            <React.Fragment key={`${legal.route}-${legal.label}`}>
+              {idx > 0 && <span aria-hidden="true">|</span>}
+              <button type="button" onClick={() => handleLinkClick(legal)}>
+                {legal.label}
+              </button>
+            </React.Fragment>
+          ))}
         </div>
       </div>
     </footer>

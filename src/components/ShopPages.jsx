@@ -1,14 +1,17 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   BRAND_ASSETS,
-  CATALOG_PRODUCTS,
   COLOR_SWATCHES,
 } from '../data/catalog';
 import { ProductDetailContent } from './ProductModal';
+import LocationMapPicker from './LocationMapPicker';
+import { storeService } from '../services/storeService';
+import { calculateCartTotals, toPriceNumber, toQuantityNumber } from '../utils/pricing';
 import {
   HeartIcon,
   ArrowRightIcon,
   TrashIcon,
+  EditIcon,
   LockIcon,
   FilterIcon,
   CloseIcon,
@@ -18,6 +21,7 @@ import {
 const ITEMS_PER_PAGE = 6;
 
 export function CollectionPage({
+  products = [],
   collectionConfig,
   searchQuery,
   wishlistIds,
@@ -51,18 +55,18 @@ export function CollectionPage({
   }, [collectionConfig]);
 
   const categoryCounts = useMemo(() => {
-    const counts = { All: CATALOG_PRODUCTS.length };
-    CATALOG_PRODUCTS.forEach((p) => {
+    const counts = { All: products.length };
+    products.forEach((p) => {
       counts[p.collectionGroup] = (counts[p.collectionGroup] || 0) + 1;
       counts[p.category] = (counts[p.category] || 0) + 1;
     });
     return counts;
-  }, []);
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
 
-    const list = CATALOG_PRODUCTS.filter((p) => {
+    const list = products.filter((p) => {
       if (q) {
         const hay = `${p.title} ${p.subtitle} ${p.fabric} ${p.category} ${p.color}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -101,6 +105,7 @@ export function CollectionPage({
     }
     return [...list].sort((a, b) => a.featuredOrder - b.featuredOrder);
   }, [
+    products,
     searchQuery,
     selectedCategory,
     selectedOccasion,
@@ -430,6 +435,7 @@ export function CollectionPage({
 
 export function ProductDetailPage({
   product,
+  allProducts = [],
   wishlistIds,
   onToggleWishlist,
   onAddToBag,
@@ -441,6 +447,7 @@ export function ProductDetailPage({
       <div className="container">
         <ProductDetailContent
           product={product}
+          relatedPool={allProducts}
           wishlistIds={wishlistIds}
           onToggleWishlist={onToggleWishlist}
           onAddToBag={onAddToBag}
@@ -454,16 +461,17 @@ export function ProductDetailPage({
 
 export function CartPage({
   items,
+  summary,
   onUpdateQty,
   onRemoveItem,
   onClearAll,
   onProceedCheckout,
   onContinueShopping,
 }) {
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shipping = items.length === 0 || subtotal >= 1999 ? 0 : 120;
-  const total = subtotal + shipping;
-  const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
+  const computed = summary || calculateCartTotals(items);
+  const { subtotal, shipping, total, totalCount } = computed;
+  const totalMrp = computed.totalMrp ?? subtotal;
+  const totalDiscount = computed.totalDiscount ?? 0;
 
   return (
     <div className="page-view cart-page-shell">
@@ -498,10 +506,18 @@ export function CartPage({
                     <div className="cart-line-top">
                       <div>
                         <h3>{item.title}</h3>
-                        <p className="cart-line-variant">
-                          {item.subtitle || item.color}
-                          {item.selectedOption ? ` • ${item.selectedOption}` : ''}
-                        </p>
+                        <p className="cart-line-variant">{item.subtitle || item.color}</p>
+                        <span
+                          className={`cart-stock-pill ${
+                            item.availableStock > 0 && item.availableStock <= 5 ? 'is-low' : ''
+                          }`}
+                        >
+                          {item.availableStock <= 0
+                            ? 'Out of stock'
+                            : item.availableStock <= 5
+                              ? `Only ${item.availableStock} left`
+                              : 'In stock'}
+                        </span>
                       </div>
                       <button
                         type="button"
@@ -515,29 +531,21 @@ export function CartPage({
 
                     <div className="cart-line-bottom">
                       <span className="cart-line-unit">
-                        &#8377;{item.price.toLocaleString('en-IN')}
+                        &#8377;{toPriceNumber(item.price).toLocaleString('en-IN')}
+                        {item.mrp > item.price && (
+                          <>
+                            <span className="cart-mrp-strike">
+                              &#8377;{toPriceNumber(item.mrp).toLocaleString('en-IN')}
+                            </span>
+                            <span className="cart-discount-tag">{item.discountPercent}% OFF</span>
+                          </>
+                        )}
                       </span>
 
-                      <div className="qty-stepper">
-                        <button
-                          type="button"
-                          aria-label="Decrease quantity"
-                          onClick={() => onUpdateQty(item.cartKey || item.id, item.qty - 1)}
-                        >
-                          &minus;
-                        </button>
-                        <span>{item.qty}</span>
-                        <button
-                          type="button"
-                          aria-label="Increase quantity"
-                          onClick={() => onUpdateQty(item.cartKey || item.id, item.qty + 1)}
-                        >
-                          +
-                        </button>
-                      </div>
+                      <span className="qty-fixed-badge">Qty: 1</span>
 
                       <strong className="cart-line-subtotal">
-                        &#8377;{(item.price * item.qty).toLocaleString('en-IN')}
+                        &#8377;{toPriceNumber(item.price).toLocaleString('en-IN')}
                       </strong>
                     </div>
                   </div>
@@ -546,18 +554,37 @@ export function CartPage({
             </div>
 
             <aside className="cart-summary-card">
+              {totalDiscount > 0 && (
+                <>
+                  <div className="summary-row">
+                    <span>Total MRP</span>
+                    <span>&#8377;{totalMrp.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="summary-row">
+                    <span>Discount on MRP</span>
+                    <span className="cart-discount-tag">
+                      &minus;&#8377;{totalDiscount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="summary-row">
-                <span>Subtotal</span>
+                <span>Subtotal ({totalCount} {totalCount === 1 ? 'item' : 'items'})</span>
                 <span>&#8377;{subtotal.toLocaleString('en-IN')}</span>
               </div>
               <div className="summary-row">
-                <span>Shipping</span>
+                <span>Delivery</span>
                 <span>{shipping === 0 ? 'Free' : `₹${shipping}`}</span>
               </div>
               <div className="summary-row summary-total-row">
-                <span>Total</span>
+                <span>Total Amount</span>
                 <strong>&#8377;{total.toLocaleString('en-IN')}</strong>
               </div>
+              {totalDiscount > 0 && (
+                <p className="cart-savings-banner">
+                  You save &#8377;{totalDiscount.toLocaleString('en-IN')} on this order
+                </p>
+              )}
 
               <button
                 type="button"
@@ -585,90 +612,991 @@ export function CartPage({
 
 export function CheckoutPage({
   items,
-  addresses,
-  onSaveAddresses,
+  summary,
+  addresses = [],
+  currentUser = null,
+  onLoadBootstrap,
+  onCreateAddress,
+  onUpdateAddress,
+  onDeleteAddress,
   onPlaceOrder,
+  onInlineLogin,
+  onInlineRegister,
+  onCompleteInlineAuth,
+  onSendVerification,
+  onVerifyEmail,
+  onForgotPassword,
+  onResetPassword,
+  onUpdatePassword,
+  onRequireLogin,
   onBackToShop,
 }) {
-  const [selectedAddressId, setSelectedAddressId] = useState(addresses[0]?.id || '');
-  const [addingAddress, setAddingAddress] = useState(false);
-  const [newAddr, setNewAddr] = useState({
-    name: '',
-    line1: '',
-    city: '',
-    state: '',
-    pincode: '',
-    phone: '',
-  });
-  const [paymentMethod, setPaymentMethod] = useState('UPI / QR');
-  const [placedOrder, setPlacedOrder] = useState(null);
-  const [formError, setFormError] = useState('');
+  const [checkoutConfig, setCheckoutConfig] = useState(null);
+  const [countries, setCountries] = useState([]);
+  const [shippingStates, setShippingStates] = useState([]);
+  const [shippingCities, setShippingCities] = useState([]);
+  const [billingStates, setBillingStates] = useState([]);
+  const [billingCities, setBillingCities] = useState([]);
+  const [bootstrapLoading, setBootstrapLoading] = useState(true);
+  const [bootstrapError, setBootstrapError] = useState('');
 
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shipping = items.length === 0 || subtotal >= 1999 ? 0 : 120;
-  const total = subtotal + shipping;
+  // Inline Registration, Password / Confirm Password & Email Verification state inside Step 1
+  const [inlineAuthTab, setInlineAuthTab] = useState('register');
+  const [showInlineRegister, setShowInlineRegister] = useState(false);
+  const [regForm, setRegForm] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
+  const [loginForm, setLoginForm] = useState({ email: '', password: '' });
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotOtpSent, setForgotOtpSent] = useState(false);
+  const [forgotDevCode, setForgotDevCode] = useState('');
+  const [forgotForm, setForgotForm] = useState({
+    email: '',
+    code: '',
+    password: '',
+    confirmPassword: '',
+  });
+  const [showRegPass, setShowRegPass] = useState(false);
+  const [showRegConfirmPass, setShowRegConfirmPass] = useState(false);
+  const [inlineAuthBusy, setInlineAuthBusy] = useState(false);
+  const [inlineAuthError, setInlineAuthError] = useState('');
+  const [pendingInlineUser, setPendingInlineUser] = useState(null);
+  const [inlineOtp, setInlineOtp] = useState('');
+  const [inlineDevCode, setInlineDevCode] = useState('');
+  const [inlineOtpInfo, setInlineOtpInfo] = useState('');
+
+  // Signed-in account email verification & password/confirm-password update state
+  const [showAccountVerify, setShowAccountVerify] = useState(false);
+  const [accountOtp, setAccountOtp] = useState('');
+  const [accountDevCode, setAccountDevCode] = useState('');
+  const [accountVerifyBusy, setAccountVerifyBusy] = useState(false);
+  const [accountVerifyError, setAccountVerifyError] = useState('');
+
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [passForm, setPassForm] = useState({ password: '', confirmPassword: '' });
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmNewPass, setShowConfirmNewPass] = useState(false);
+  const [savingPass, setSavingPass] = useState(false);
+  const [passError, setPassError] = useState('');
+  const [passSuccess, setPassSuccess] = useState('');
+
+  const defaultSelectedId =
+    addresses.find((a) => a.isDefault)?.id || addresses[0]?.id || '';
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultSelectedId);
+  const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+  const [newAddr, setNewAddr] = useState({
+    name: currentUser?.name || '',
+    phone: currentUser?.phone || '',
+    pincode: '',
+    line1: '',
+    line2: '',
+    countryId: '',
+    country: '',
+    stateId: '',
+    state: '',
+    cityId: '',
+    city: '',
+    addressType: '',
+    latitude: null,
+    longitude: null,
+    formattedLocation: '',
+    isDefault: addresses.length === 0,
+  });
+  const [showMapPicker, setShowMapPicker] = useState(true);
+  const [shippingStateManual, setShippingStateManual] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
+
+  const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
+  const [billingAddr, setBillingAddr] = useState({
+    name: currentUser?.name || '',
+    phone: currentUser?.phone || '',
+    pincode: '',
+    line1: '',
+    line2: '',
+    countryId: '',
+    country: '',
+    stateId: '',
+    state: '',
+    cityId: '',
+    city: '',
+  });
+  const [billingStateManual, setBillingStateManual] = useState(false);
+
+  const [paymentMethod, setPaymentMethod] = useState('');
+  const [placedOrder, setPlacedOrder] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [billingError, setBillingError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+
+  const shippingSectionRef = useRef(null);
+  const billingSectionRef = useRef(null);
+  const onLoadBootstrapRef = useRef(onLoadBootstrap);
+  onLoadBootstrapRef.current = onLoadBootstrap;
+
+  // Load 100% live checkout data from PostgreSQL once per user session
+  useEffect(() => {
+    let active = true;
+    setBootstrapLoading(true);
+    setBootstrapError('');
+
+    const loader = onLoadBootstrapRef.current
+      ? onLoadBootstrapRef.current()
+      : storeService.fetchCheckoutBootstrap(currentUser?.user_id || currentUser?.id);
+
+    loader
+      .then((data) => {
+        if (!active || !data) return;
+        const cfg = data.config || null;
+        const liveCountries = Array.isArray(data.countries) ? data.countries : [];
+
+        setCheckoutConfig(cfg);
+        setCountries(liveCountries);
+
+        if (cfg?.paymentMethods?.length > 0) {
+          setPaymentMethod((prev) =>
+            prev && cfg.paymentMethods.some((m) => (m.label || m.code) === prev)
+              ? prev
+              : cfg.paymentMethods[0].label || cfg.paymentMethods[0].code || ''
+          );
+        }
+
+        const firstCountry = liveCountries[0] || null;
+        const defaultAddrType = cfg?.addressTypes?.[0]?.code || '';
+
+        setNewAddr((prev) => ({
+          ...prev,
+          addressType: prev.addressType || defaultAddrType,
+          countryId: prev.countryId || (firstCountry ? String(firstCountry.country_id) : ''),
+          country: prev.country || (firstCountry ? firstCountry.country_name : ''),
+        }));
+        setBillingAddr((prev) => ({
+          ...prev,
+          countryId: prev.countryId || (firstCountry ? String(firstCountry.country_id) : ''),
+          country: prev.country || (firstCountry ? firstCountry.country_name : ''),
+        }));
+      })
+      .catch((err) => {
+        if (active) {
+          setBootstrapError(err?.message || 'Unable to load live checkout configuration.');
+        }
+      })
+      .finally(() => {
+        if (active) setBootstrapLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.user_id, currentUser?.id]);
+
+  // Dynamically load States whenever Shipping Country changes
+  useEffect(() => {
+    let active = true;
+    if (!newAddr.countryId) {
+      setShippingStates([]);
+      return undefined;
+    }
+    storeService.fetchStates(newAddr.countryId).then((list) => {
+      if (!active) return;
+      setShippingStates(list);
+      if (list.length === 0) {
+        setShippingStateManual(true);
+      } else {
+        setShippingStateManual((prevManual) => {
+          if (newAddr.state && !newAddr.stateId) {
+            const matched = list.find(
+              (s) => s.state_name.toLowerCase() === newAddr.state.trim().toLowerCase()
+            );
+            if (matched) {
+              setNewAddr((p) => ({ ...p, stateId: String(matched.state_id) }));
+              return false;
+            }
+            return true;
+          }
+          return prevManual && list.length > 0 ? prevManual : false;
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [newAddr.countryId]);
+
+  // Dynamically load Cities whenever Shipping State changes
+  useEffect(() => {
+    let active = true;
+    if (!newAddr.stateId) {
+      setShippingCities([]);
+      return undefined;
+    }
+    storeService.fetchCities(newAddr.stateId).then((list) => {
+      if (active) setShippingCities(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [newAddr.stateId]);
+
+  // Dynamically load States whenever Billing Country changes
+  useEffect(() => {
+    let active = true;
+    if (!billingAddr.countryId) {
+      setBillingStates([]);
+      return undefined;
+    }
+    storeService.fetchStates(billingAddr.countryId).then((list) => {
+      if (!active) return;
+      setBillingStates(list);
+      setBillingStateManual(list.length === 0);
+    });
+    return () => {
+      active = false;
+    };
+  }, [billingAddr.countryId]);
+
+  // Dynamically load Cities whenever Billing State changes
+  useEffect(() => {
+    let active = true;
+    if (!billingAddr.stateId) {
+      setBillingCities([]);
+      return undefined;
+    }
+    storeService.fetchCities(billingAddr.stateId).then((list) => {
+      if (active) setBillingCities(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [billingAddr.stateId]);
+
+  useEffect(() => {
+    if (addresses.length === 0) {
+      setAddingAddress(true);
+      setSelectedAddressId('');
+    } else if (!addresses.some((a) => a.id === selectedAddressId)) {
+      const preferred = addresses.find((a) => a.isDefault) || addresses[0];
+      setSelectedAddressId(preferred?.id || '');
+    }
+  }, [addresses, selectedAddressId]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    setNewAddr((prev) => ({
+      ...prev,
+      name: prev.name || currentUser.name || '',
+      phone: prev.phone || currentUser.phone || '',
+    }));
+    setBillingAddr((prev) => ({
+      ...prev,
+      name: prev.name || currentUser.name || '',
+      phone: prev.phone || currentUser.phone || '',
+    }));
+  }, [currentUser]);
+
+  const subtotal = summary?.subtotal ?? 0;
+  const shipping = summary?.shipping ?? 0;
+  const total = summary?.total ?? 0;
+  const currency = checkoutConfig?.currencySymbol || '';
+  const paymentMethods = checkoutConfig?.paymentMethods || [];
+  const addressTypes = checkoutConfig?.addressTypes || [];
+  const freeThreshold =
+    summary?.freeShippingThreshold ?? checkoutConfig?.freeShippingThreshold ?? 0;
+  const freeRemaining = summary?.freeShippingRemaining ?? 0;
 
   const activeAddress =
-    addresses.find((a) => a.id === selectedAddressId) || addresses[0];
+    addresses.find((a) => a.id === selectedAddressId) || addresses[0] || null;
 
-  const handleSaveNewAddress = (e) => {
-    e.preventDefault();
-    if (!newAddr.name.trim() || !newAddr.line1.trim() || !newAddr.city.trim() || !/^\d{6}$/.test(newAddr.pincode.trim())) {
-      setFormError('Please enter name, street address, city, and a valid 6-digit pincode.');
-      return;
-    }
+  const openNewAddressForm = () => {
     setFormError('');
-    const created = {
-      id: `addr-${Date.now()}`,
-      name: newAddr.name.trim(),
-      line1: newAddr.line1.trim(),
-      city: newAddr.city.trim(),
-      state: newAddr.state.trim() || 'India',
-      pincode: newAddr.pincode.trim(),
-      country: 'India',
-      phone: newAddr.phone.trim() || '+91',
-    };
-    const updated = [created, ...addresses];
-    onSaveAddresses(updated);
-    setSelectedAddressId(created.id);
-    setAddingAddress(false);
-    setNewAddr({ name: '', line1: '', city: '', state: '', pincode: '', phone: '' });
+    setSubmitError('');
+    setEditingAddressId(null);
+    setShippingStateManual(false);
+    const firstCountry = countries[0] || null;
+    setNewAddr({
+      name: currentUser?.name || '',
+      phone: currentUser?.phone || '',
+      pincode: '',
+      line1: '',
+      line2: '',
+      countryId: firstCountry ? String(firstCountry.country_id) : '',
+      country: firstCountry ? firstCountry.country_name : '',
+      stateId: '',
+      state: '',
+      cityId: '',
+      city: '',
+      addressType: addressTypes[0]?.code || '',
+      latitude: null,
+      longitude: null,
+      formattedLocation: '',
+      isDefault: addresses.length === 0,
+    });
+    setShowMapPicker(true);
+    setAddingAddress(true);
   };
 
-  const handleOrderSubmit = () => {
-    if (!activeAddress || items.length === 0) return;
-    const order = onPlaceOrder({
-      items,
-      address: activeAddress,
-      paymentMethod,
-      subtotal,
-      shipping,
-      total,
+  const openEditAddressForm = (addr, e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    setFormError('');
+    setSubmitError('');
+    const matchedCountry =
+      countries.find((c) => String(c.country_id) === String(addr.countryId)) ||
+      countries.find(
+        (c) =>
+          addr.country && c.country_name.toLowerCase() === addr.country.trim().toLowerCase()
+      ) ||
+      countries[0] ||
+      null;
+    const matchedState = shippingStates.find(
+      (s) =>
+        (addr.stateId && String(s.state_id) === String(addr.stateId)) ||
+        (addr.state && s.state_name.toLowerCase() === addr.state.trim().toLowerCase())
+    );
+    setShippingStateManual(Boolean(addr.state && !matchedState));
+    setEditingAddressId(addr.id);
+    setNewAddr({
+      name: addr.name || currentUser?.name || '',
+      phone: addr.phone || currentUser?.phone || '',
+      pincode: addr.pincode || '',
+      line1: addr.line1 || '',
+      line2: addr.line2 || '',
+      countryId: matchedCountry ? String(matchedCountry.country_id) : addr.countryId ? String(addr.countryId) : '',
+      country: matchedCountry ? matchedCountry.country_name : addr.country || '',
+      stateId: matchedState ? String(matchedState.state_id) : addr.stateId ? String(addr.stateId) : '',
+      state: addr.state || '',
+      cityId: addr.cityId ? String(addr.cityId) : '',
+      city: addr.city || '',
+      addressType: addr.addressType || addressTypes[0]?.code || '',
+      latitude: addr.latitude ?? null,
+      longitude: addr.longitude ?? null,
+      formattedLocation: addr.formattedLocation || '',
+      isDefault: Boolean(addr.isDefault),
     });
-    setPlacedOrder(order);
+    setSelectedAddressId(addr.id);
+    setShowMapPicker(true);
+    setAddingAddress(true);
+  };
+
+  const handleMapLocationResolved = (geo) => {
+    if (!geo) return;
+    setFormError('');
+    setNewAddr((prev) => {
+      const matchedCountry = geo.country
+        ? countries.find((c) => c.country_name.toLowerCase() === geo.country.trim().toLowerCase())
+        : null;
+      const nextCountryId = matchedCountry ? String(matchedCountry.country_id) : prev.countryId;
+      const nextCountryName = matchedCountry?.country_name || geo.country || prev.country;
+
+      const matchedState =
+        geo.state && shippingStates.length > 0
+          ? shippingStates.find((s) => s.state_name.toLowerCase() === geo.state.trim().toLowerCase())
+          : null;
+      if (geo.state && !matchedState) {
+        setShippingStateManual(true);
+      } else if (matchedState) {
+        setShippingStateManual(false);
+      }
+
+      return {
+        ...prev,
+        latitude: geo.latitude ?? prev.latitude,
+        longitude: geo.longitude ?? prev.longitude,
+        formattedLocation: geo.formattedLocation || prev.formattedLocation,
+        countryId: nextCountryId,
+        country: nextCountryName,
+        stateId: matchedState ? String(matchedState.state_id) : geo.state ? '' : prev.stateId,
+        state: geo.state || prev.state,
+        city: geo.city || prev.city,
+        cityId: '',
+        pincode: geo.pincode || prev.pincode,
+        line1: geo.street || prev.line1,
+        line2: geo.locality || prev.line2,
+      };
+    });
+  };
+
+  const handleShippingCountryChange = (e) => {
+    const selectedId = e.target.value;
+    const match = countries.find((c) => String(c.country_id) === String(selectedId));
+    setNewAddr((prev) => ({
+      ...prev,
+      countryId: selectedId,
+      country: match?.country_name || '',
+      stateId: '',
+      state: '',
+      cityId: '',
+      city: '',
+    }));
+  };
+
+  const handleShippingStateSelect = (e) => {
+    const val = e.target.value;
+    if (val === '__custom__') {
+      setShippingStateManual(true);
+      setNewAddr((prev) => ({ ...prev, stateId: '', state: '', cityId: '', city: '' }));
+      return;
+    }
+    const match = shippingStates.find((s) => String(s.state_id) === String(val));
+    setNewAddr((prev) => ({
+      ...prev,
+      stateId: val,
+      state: match?.state_name || '',
+      cityId: '',
+      city: '',
+    }));
+  };
+
+  const handleShippingCityChange = (val) => {
+    const match = shippingCities.find(
+      (c) => c.city_name.toLowerCase() === String(val).trim().toLowerCase()
+    );
+    setNewAddr((prev) => ({
+      ...prev,
+      city: val,
+      cityId: match ? String(match.city_id) : '',
+    }));
+  };
+
+  const handleBillingCountryChange = (e) => {
+    const selectedId = e.target.value;
+    const match = countries.find((c) => String(c.country_id) === String(selectedId));
+    setBillingAddr((prev) => ({
+      ...prev,
+      countryId: selectedId,
+      country: match?.country_name || '',
+      stateId: '',
+      state: '',
+      cityId: '',
+      city: '',
+    }));
+  };
+
+  const handleBillingStateSelect = (e) => {
+    const val = e.target.value;
+    if (val === '__custom__') {
+      setBillingStateManual(true);
+      setBillingAddr((prev) => ({ ...prev, stateId: '', state: '', cityId: '', city: '' }));
+      return;
+    }
+    const match = billingStates.find((s) => String(s.state_id) === String(val));
+    setBillingAddr((prev) => ({
+      ...prev,
+      stateId: val,
+      state: match?.state_name || '',
+      cityId: '',
+      city: '',
+    }));
+  };
+
+  const handleBillingCityChange = (val) => {
+    const match = billingCities.find(
+      (c) => c.city_name.toLowerCase() === String(val).trim().toLowerCase()
+    );
+    setBillingAddr((prev) => ({
+      ...prev,
+      city: val,
+      cityId: match ? String(match.city_id) : '',
+    }));
+  };
+
+  const validateAddressFields = (addr) => {
+    const cleanDigitsPhone = String(addr.phone || '').replace(/\D/g, '');
+    if (!addr.name?.trim()) return 'Please enter recipient full name.';
+    if (cleanDigitsPhone.length < 10) return 'Please enter a valid 10-digit mobile number.';
+    if (!/^\d{6}$/.test(String(addr.pincode || '').trim())) {
+      return 'Please enter a valid 6-digit postal / pin code.';
+    }
+    if (!addr.line1?.trim()) return 'Please enter house no., building, and street address.';
+    if (!addr.country?.trim()) return 'Please select a country.';
+    if (!addr.state?.trim()) return 'Please select or enter a state.';
+    if (!addr.city?.trim()) return 'Please enter a city / town.';
+    return '';
+  };
+
+  const saveOrUpdateAddressFromForm = async () => {
+    const validationError = validateAddressFields(newAddr);
+    if (validationError) {
+      setFormError(validationError);
+      return null;
+    }
+
+    setFormError('');
+    setSavingAddress(true);
+    try {
+      const payload = {
+        name: newAddr.name.trim(),
+        phone: newAddr.phone.trim(),
+        pincode: newAddr.pincode.trim(),
+        line1: newAddr.line1.trim(),
+        line2: newAddr.line2.trim(),
+        countryId: newAddr.countryId || null,
+        country: newAddr.country.trim(),
+        stateId: newAddr.stateId || null,
+        state: newAddr.state.trim(),
+        cityId: newAddr.cityId || null,
+        city: newAddr.city.trim(),
+        addressType: newAddr.addressType || addressTypes[0]?.code || '',
+        latitude: newAddr.latitude ?? null,
+        longitude: newAddr.longitude ?? null,
+        formattedLocation: newAddr.formattedLocation || '',
+        isDefault: Boolean(newAddr.isDefault || addresses.length === 0),
+      };
+
+      const saved = editingAddressId
+        ? await onUpdateAddress?.(editingAddressId, payload)
+        : await onCreateAddress?.(payload);
+
+      if (saved?.id) {
+        setSelectedAddressId(saved.id);
+      }
+      setEditingAddressId(null);
+      setAddingAddress(false);
+      return saved || { id: editingAddressId, ...payload };
+    } catch (err) {
+      const msg = err?.message || 'Could not save shipping address.';
+      setFormError(msg);
+      return null;
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
+  const handleSaveNewAddress = async (e) => {
+    e.preventDefault();
+    await saveOrUpdateAddressFromForm();
+  };
+
+  const handleRemoveAddress = async (addressId, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (String(editingAddressId) === String(addressId)) {
+      setEditingAddressId(null);
+      setAddingAddress(false);
+    }
+    await onDeleteAddress?.(addressId);
+  };
+
+  // Inline Registration / Login / Email Verification / Confirm Password Handlers in Step 1
+  const handleInlineRegisterSubmit = async (e) => {
+    e.preventDefault();
+    const cleanEmail = regForm.email.trim();
+    if (!regForm.name.trim()) {
+      setInlineAuthError('Please enter your full name.');
+      return;
+    }
+    const phoneDigits = regForm.phone.replace(/\D/g, '');
+    if (regForm.phone.trim() && phoneDigits.length < 10) {
+      setInlineAuthError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setInlineAuthError('Please enter a valid email address.');
+      return;
+    }
+    if (regForm.password.length < 6) {
+      setInlineAuthError('Password must be at least 6 characters.');
+      return;
+    }
+    if (!regForm.confirmPassword) {
+      setInlineAuthError('Please confirm your password.');
+      return;
+    }
+    if (regForm.password !== regForm.confirmPassword) {
+      setInlineAuthError('Passwords do not match.');
+      return;
+    }
+
+    setInlineAuthError('');
+    setInlineOtpInfo('');
+    setInlineAuthBusy(true);
+    try {
+      const created = await onInlineRegister?.({
+        name: regForm.name.trim(),
+        phone: regForm.phone.trim(),
+        email: cleanEmail,
+        password: regForm.password,
+        confirmPassword: regForm.confirmPassword,
+      });
+      if (created && !created.isEmailVerified) {
+        setPendingInlineUser(created);
+        setInlineDevCode(created.devVerificationCode || '');
+        setInlineOtp('');
+        setInlineOtpInfo(
+          created.emailDispatched
+            ? `6-digit verification code sent to ${cleanEmail}.`
+            : `Enter the 6-digit verification code for ${cleanEmail}.`
+        );
+      } else if (created) {
+        await onCompleteInlineAuth?.(created, `Welcome, ${created.name}!`);
+        setShowInlineRegister(false);
+      }
+    } catch (err) {
+      setInlineAuthError(err?.message || 'Registration failed.');
+    } finally {
+      setInlineAuthBusy(false);
+    }
+  };
+
+  const handleInlineVerifyOtpSubmit = async (e) => {
+    e.preventDefault();
+    const cleanOtp = inlineOtp.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setInlineAuthError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setInlineAuthError('');
+    setInlineAuthBusy(true);
+    try {
+      const targetEmail = pendingInlineUser?.email || regForm.email.trim().toLowerCase();
+      const res = await onVerifyEmail?.({ email: targetEmail, code: cleanOtp });
+      const verifiedUser = res?.user || { ...pendingInlineUser, isEmailVerified: true };
+      await onCompleteInlineAuth?.(verifiedUser, 'Email verified! Now complete your delivery address.');
+      setPendingInlineUser(null);
+      setShowInlineRegister(false);
+      setInlineDevCode('');
+      setInlineOtp('');
+    } catch (err) {
+      setInlineAuthError(err?.message || 'Invalid verification code.');
+    } finally {
+      setInlineAuthBusy(false);
+    }
+  };
+
+  const handleInlineResendOtp = async () => {
+    const targetEmail = pendingInlineUser?.email || regForm.email.trim().toLowerCase();
+    if (!targetEmail || inlineAuthBusy) return;
+    setInlineAuthError('');
+    setInlineAuthBusy(true);
+    try {
+      const res = await onSendVerification?.(targetEmail);
+      setInlineDevCode(res?.devVerificationCode || '');
+      setInlineOtpInfo(res?.message || 'Verification code sent.');
+    } catch (err) {
+      setInlineAuthError(err?.message || 'Could not resend OTP.');
+    } finally {
+      setInlineAuthBusy(false);
+    }
+  };
+
+  const handleInlineLoginSubmit = async (e) => {
+    e.preventDefault();
+    if (!loginForm.email.trim() || !loginForm.password) {
+      setInlineAuthError('Please enter your email and password.');
+      return;
+    }
+    setInlineAuthError('');
+    setInlineAuthBusy(true);
+    try {
+      await onInlineLogin?.({ email: loginForm.email.trim(), password: loginForm.password });
+      setShowInlineRegister(false);
+    } catch (err) {
+      setInlineAuthError(err?.message || 'Sign in failed.');
+    } finally {
+      setInlineAuthBusy(false);
+    }
+  };
+
+  const handleInlineSendResetOtp = async (e) => {
+    e?.preventDefault?.();
+    const cleanEmail = (forgotForm.email || loginForm.email).trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setInlineAuthError('Please enter your registered email address.');
+      return;
+    }
+    setInlineAuthError('');
+    setInlineAuthBusy(true);
+    try {
+      const res = await onForgotPassword?.(cleanEmail);
+      setForgotForm((f) => ({ ...f, email: cleanEmail }));
+      setForgotDevCode(res?.devVerificationCode || '');
+      setForgotOtpSent(true);
+      setInlineOtpInfo(res?.message || 'Reset OTP sent to your email.');
+    } catch (err) {
+      setInlineAuthError(err?.message || 'Could not send password reset code.');
+    } finally {
+      setInlineAuthBusy(false);
+    }
+  };
+
+  const openInlineForgotFlow = async () => {
+    const typedEmail = loginForm.email.trim().toLowerCase();
+    setForgotMode(true);
+    setForgotOtpSent(false);
+    setForgotDevCode('');
+    setForgotForm({
+      email: typedEmail,
+      code: '',
+      password: '',
+      confirmPassword: '',
+    });
+    setInlineAuthError('');
+
+    if (typedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail)) {
+      setInlineAuthBusy(true);
+      try {
+        const res = await onForgotPassword?.(typedEmail);
+        setForgotDevCode(res?.devVerificationCode || '');
+        setForgotOtpSent(true);
+        setInlineOtpInfo(res?.message || 'Reset OTP sent to your email.');
+      } catch (err) {
+        setInlineAuthError(err?.message || 'Could not send password reset code.');
+      } finally {
+        setInlineAuthBusy(false);
+      }
+    }
+  };
+
+  const handleInlineResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    const cleanOtp = forgotForm.code.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setInlineAuthError('Please enter the 6-digit reset OTP.');
+      return;
+    }
+    if (forgotForm.password.length < 6) {
+      setInlineAuthError('New password must be at least 6 characters.');
+      return;
+    }
+    if (forgotForm.password !== forgotForm.confirmPassword) {
+      setInlineAuthError('Passwords do not match.');
+      return;
+    }
+    setInlineAuthError('');
+    setInlineAuthBusy(true);
+    try {
+      await onResetPassword?.({
+        email: forgotForm.email.trim().toLowerCase(),
+        code: cleanOtp,
+        password: forgotForm.password,
+        confirmPassword: forgotForm.confirmPassword,
+      });
+      setForgotMode(false);
+      setForgotOtpSent(false);
+      setForgotDevCode('');
+      setForgotForm({ email: '', code: '', password: '', confirmPassword: '' });
+      setShowInlineRegister(false);
+    } catch (err) {
+      setInlineAuthError(err?.message || 'Could not reset password.');
+    } finally {
+      setInlineAuthBusy(false);
+    }
+  };
+
+  const handleTriggerAccountVerify = async () => {
+    if (!currentUser?.email || accountVerifyBusy) return;
+    setAccountVerifyError('');
+    setAccountVerifyBusy(true);
+    try {
+      const res = await onSendVerification?.(currentUser.email);
+      setAccountDevCode(res?.devVerificationCode || '');
+      setShowAccountVerify(true);
+    } catch (err) {
+      setAccountVerifyError(err?.message || 'Could not send verification OTP.');
+    } finally {
+      setAccountVerifyBusy(false);
+    }
+  };
+
+  const handleConfirmAccountOtp = async (e) => {
+    e.preventDefault();
+    const cleanOtp = accountOtp.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setAccountVerifyError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setAccountVerifyError('');
+    setAccountVerifyBusy(true);
+    try {
+      await onVerifyEmail?.({ email: currentUser.email, code: cleanOtp });
+      setShowAccountVerify(false);
+      setAccountOtp('');
+      setAccountDevCode('');
+    } catch (err) {
+      setAccountVerifyError(err?.message || 'Invalid verification code.');
+    } finally {
+      setAccountVerifyBusy(false);
+    }
+  };
+
+  const handleUpdatePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPassError('');
+    setPassSuccess('');
+    if (passForm.password.length < 6) {
+      setPassError('Password must be at least 6 characters.');
+      return;
+    }
+    if (!passForm.confirmPassword) {
+      setPassError('Please confirm your password.');
+      return;
+    }
+    if (passForm.password !== passForm.confirmPassword) {
+      setPassError('Passwords do not match.');
+      return;
+    }
+    setSavingPass(true);
+    try {
+      await onUpdatePassword?.({
+        password: passForm.password,
+        confirmPassword: passForm.confirmPassword,
+      });
+      setPassSuccess('Password updated.');
+      setPassForm({ password: '', confirmPassword: '' });
+      setShowChangePassword(false);
+    } catch (err) {
+      setPassError(err?.message || 'Could not update password.');
+    } finally {
+      setSavingPass(false);
+    }
+  };
+
+  const handleOrderSubmit = async () => {
+    if (items.length === 0 || isSubmitting) return;
+    setSubmitError('');
+
+    if (!currentUser || showInlineRegister) {
+      const msg =
+        'Please complete Sign In / Account Registration & Email Verification in Step 1 above.';
+      setInlineAuthError((prev) => prev || msg);
+      setSubmitError(msg);
+      shippingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    let orderAddress = activeAddress;
+    if (!orderAddress || addingAddress) {
+      const saved = await saveOrUpdateAddressFromForm();
+      if (!saved) {
+        setAddingAddress(true);
+        const msg =
+          'Please complete and save your Shipping Address above before placing your order.';
+        setFormError((prev) => prev || msg);
+        setSubmitError(msg);
+        shippingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      orderAddress = saved;
+    }
+
+    let resolvedBilling = orderAddress;
+    if (!billingSameAsShipping) {
+      const billErr = validateAddressFields(billingAddr);
+      if (billErr) {
+        setBillingError(billErr);
+        setSubmitError(billErr);
+        billingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      setBillingError('');
+      resolvedBilling = {
+        ...billingAddr,
+        name: billingAddr.name.trim(),
+        phone: billingAddr.phone.trim(),
+        pincode: billingAddr.pincode.trim(),
+        line1: billingAddr.line1.trim(),
+        line2: billingAddr.line2.trim(),
+        city: billingAddr.city.trim(),
+        state: billingAddr.state.trim(),
+        country: billingAddr.country.trim(),
+      };
+    } else {
+      setBillingError('');
+    }
+
+    if (paymentMethods.length > 0 && !paymentMethod) {
+      setSubmitError('Please select a payment method.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const order = await onPlaceOrder({
+        items,
+        address: orderAddress,
+        billingAddress: resolvedBilling,
+        paymentMethod,
+      });
+      setPlacedOrder(order);
+    } catch (err) {
+      setSubmitError(err?.message || 'Order placement failed. Please verify your cart and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (placedOrder) {
+    const ship = placedOrder.address || {};
+    const bill = placedOrder.billingAddress || ship;
     return (
       <div className="page-view checkout-page-shell">
         <div className="container checkout-confirm-wrap">
           <div className="checkout-confirm-card">
             <ShieldCheckIcon size={34} />
             <span className="modal-eyebrow">ORDER CONFIRMED</span>
-            <h1 className="page-heading-serif">Thank you, {placedOrder.address.name}</h1>
+            <h1 className="page-heading-serif">Thank you, {ship.name || currentUser?.name}</h1>
             <p>
               Your order <strong>{placedOrder.id}</strong> has been recorded for{' '}
-              <strong>&#8377;{placedOrder.total.toLocaleString('en-IN')}</strong> via{' '}
-              {placedOrder.paymentMethod}.
+              <strong>
+                {currency}
+                {toPriceNumber(placedOrder.total).toLocaleString('en-IN')}
+              </strong>{' '}
+              via {placedOrder.paymentMethod}.
             </p>
-            <p className="checkout-confirm-sub">
-              Delivering to: {placedOrder.address.line1}, {placedOrder.address.city} &ndash;{' '}
-              {placedOrder.address.pincode}
-            </p>
+            <div className="checkout-confirm-addresses">
+              <div>
+                <strong>Shipping Address</strong>
+                <span>
+                  {ship.name}
+                  {ship.phone ? ` • ${ship.phone}` : ''}
+                </span>
+                <span>
+                  {[ship.line1, ship.line2].filter(Boolean).join(', ')}, {ship.city} &ndash;{' '}
+                  {ship.pincode}
+                </span>
+                <span>{[ship.state, ship.country].filter(Boolean).join(', ')}</span>
+                {placedOrder.shippingLatitude != null && placedOrder.shippingLongitude != null && (
+                  <span className="address-gps-pill">
+                    GPS Pin: {Number(placedOrder.shippingLatitude).toFixed(5)},{' '}
+                    {Number(placedOrder.shippingLongitude).toFixed(5)}
+                  </span>
+                )}
+              </div>
+              <div>
+                <strong>Billing Address</strong>
+                <span>
+                  {bill.name}
+                  {bill.phone ? ` • ${bill.phone}` : ''}
+                </span>
+                <span>
+                  {[bill.line1, bill.line2].filter(Boolean).join(', ')}, {bill.city} &ndash;{' '}
+                  {bill.pincode}
+                </span>
+                <span>{[bill.state, bill.country].filter(Boolean).join(', ')}</span>
+              </div>
+            </div>
             <button type="button" className="btn-primary-espresso" onClick={onBackToShop}>
               <span>Continue Exploring</span>
               <ArrowRightIcon size={15} />
             </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (bootstrapLoading && items.length === 0) {
+    return (
+      <div className="page-view checkout-page-shell">
+        <div className="container">
+          <div className="empty-collection-state">
+            <p>Loading live checkout details...</p>
           </div>
         </div>
       </div>
@@ -693,141 +1621,1124 @@ export function CheckoutPage({
   return (
     <div className="page-view checkout-page-shell">
       <div className="container">
-        <h1 className="page-heading-serif checkout-heading">Checkout</h1>
+        <h1 className="page-heading-serif checkout-heading">
+          {checkoutConfig?.checkoutTitle || 'Checkout'}
+        </h1>
+
+        {bootstrapError && <p className="form-error-msg">{bootstrapError}</p>}
 
         <div className="checkout-grid">
           {/* Left Column */}
           <div className="checkout-left-col">
-            <section className="checkout-step-box">
+            {/* Step 1: Shipping Address */}
+            <section className="checkout-step-box" ref={shippingSectionRef}>
               <div className="checkout-step-head">
                 <div className="checkout-step-title">
                   <span className="step-num">1</span>
                   <h2>Shipping Address</h2>
                 </div>
-                <button
-                  type="button"
-                  className="checkout-link-action"
-                  onClick={() => setAddingAddress((prev) => !prev)}
-                >
-                  {addingAddress ? 'Cancel' : 'Add New Address'}
-                </button>
-              </div>
-
-              {addingAddress && (
-                <form className="address-form-grid" onSubmit={handleSaveNewAddress}>
-                  <input
-                    type="text"
-                    placeholder="Full Name *"
-                    value={newAddr.name}
-                    onChange={(e) => setNewAddr({ ...newAddr, name: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Phone Number"
-                    value={newAddr.phone}
-                    onChange={(e) => setNewAddr({ ...newAddr, phone: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    className="full-span"
-                    placeholder="House / Street / Locality *"
-                    value={newAddr.line1}
-                    onChange={(e) => setNewAddr({ ...newAddr, line1: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    placeholder="City *"
-                    value={newAddr.city}
-                    onChange={(e) => setNewAddr({ ...newAddr, city: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    placeholder="State"
-                    value={newAddr.state}
-                    onChange={(e) => setNewAddr({ ...newAddr, state: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="Pincode (6 digits) *"
-                    value={newAddr.pincode}
-                    onChange={(e) =>
-                      setNewAddr({ ...newAddr, pincode: e.target.value.replace(/\D/g, '') })
-                    }
-                  />
-                  {formError && <p className="form-error-msg full-span">{formError}</p>}
-                  <button type="submit" className="btn-primary-espresso full-span">
-                    Save Address
-                  </button>
-                </form>
-              )}
-
-              <div className="address-cards-stack">
-                {addresses.map((addr) => (
-                  <label
-                    key={addr.id}
-                    className={`address-radio-card ${
-                      activeAddress?.id === addr.id ? 'is-selected' : ''
-                    }`}
+                {currentUser && addresses.length > 0 && (
+                  <button
+                    type="button"
+                    className="checkout-link-action"
+                    onClick={() => {
+                      if (addingAddress) {
+                        setAddingAddress(false);
+                        setEditingAddressId(null);
+                      } else {
+                        openNewAddressForm();
+                      }
+                    }}
                   >
-                    <input
-                      type="radio"
-                      name="shipping-address"
-                      checked={activeAddress?.id === addr.id}
-                      onChange={() => setSelectedAddressId(addr.id)}
-                    />
-                    <div className="address-radio-body">
-                      <strong>{addr.name}</strong>
-                      <span>
-                        {addr.line1}, {addr.city} &ndash; {addr.pincode}
-                      </span>
-                      <span>
-                        {addr.state}, {addr.country}
-                      </span>
-                    </div>
-                  </label>
-                ))}
+                    {addingAddress ? 'Cancel' : '+ Add New Address'}
+                  </button>
+                )}
               </div>
+
+              {(!currentUser || showInlineRegister) ? (
+                <div className="checkout-inline-auth-box">
+                  <div className="checkout-inline-auth-head">
+                    <div className="checkout-inline-auth-tabs">
+                      <button
+                        type="button"
+                        className={`checkout-inline-tab ${inlineAuthTab === 'register' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setInlineAuthTab('register');
+                          setInlineAuthError('');
+                        }}
+                      >
+                        Create Account &amp; Verify Email
+                      </button>
+                      <button
+                        type="button"
+                        className={`checkout-inline-tab ${inlineAuthTab === 'login' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setInlineAuthTab('login');
+                          setPendingInlineUser(null);
+                          setInlineAuthError('');
+                        }}
+                      >
+                        Sign In
+                      </button>
+                    </div>
+                    {currentUser && (
+                      <button
+                        type="button"
+                        className="checkout-link-action"
+                        onClick={() => {
+                          setShowInlineRegister(false);
+                          setPendingInlineUser(null);
+                          setInlineAuthError('');
+                        }}
+                      >
+                        Back to Saved Addresses
+                      </button>
+                    )}
+                  </div>
+
+                  {inlineAuthTab === 'login' ? (
+                    forgotMode ? (
+                      <form
+                        className="checkout-inline-auth-form"
+                        onSubmit={forgotOtpSent ? handleInlineResetPasswordSubmit : handleInlineSendResetOtp}
+                        noValidate
+                      >
+                        <p className="address-form-caption">RESET PASSWORD VIA EMAIL OTP</p>
+                        <div className="address-form-grid">
+                          <div className="address-field full-span">
+                            <label htmlFor="chk-forgot-email">Registered Email Address *</label>
+                            <input
+                              id="chk-forgot-email"
+                              type="email"
+                              placeholder="you@example.com"
+                              value={forgotForm.email}
+                              onChange={(e) =>
+                                setForgotForm({ ...forgotForm, email: e.target.value })
+                              }
+                            />
+                          </div>
+                          {forgotOtpSent && (
+                            <>
+                              {forgotDevCode && (
+                                <div className="auth-dev-code-banner full-span">
+                                  <span>
+                                    Reset preview code (SMTP off): <strong>{forgotDevCode}</strong>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="auth-fill-otp-btn"
+                                    onClick={() =>
+                                      setForgotForm((f) => ({ ...f, code: forgotDevCode }))
+                                    }
+                                  >
+                                    Auto-fill
+                                  </button>
+                                </div>
+                              )}
+                              <div className="address-field full-span">
+                                <label htmlFor="chk-forgot-otp">6-Digit OTP *</label>
+                                <input
+                                  id="chk-forgot-otp"
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={6}
+                                  placeholder="Enter 6-digit OTP"
+                                  value={forgotForm.code}
+                                  onChange={(e) =>
+                                    setForgotForm({
+                                      ...forgotForm,
+                                      code: e.target.value.replace(/\D/g, ''),
+                                    })
+                                  }
+                                />
+                              </div>
+                              <div className="address-field">
+                                <label htmlFor="chk-forgot-pass">New Password *</label>
+                                <input
+                                  id="chk-forgot-pass"
+                                  type="password"
+                                  placeholder="Minimum 6 characters"
+                                  value={forgotForm.password}
+                                  onChange={(e) =>
+                                    setForgotForm({ ...forgotForm, password: e.target.value })
+                                  }
+                                />
+                              </div>
+                              <div className="address-field">
+                                <label htmlFor="chk-forgot-cpass">Confirm New Password *</label>
+                                <input
+                                  id="chk-forgot-cpass"
+                                  type="password"
+                                  placeholder="Re-enter password"
+                                  value={forgotForm.confirmPassword}
+                                  onChange={(e) =>
+                                    setForgotForm({
+                                      ...forgotForm,
+                                      confirmPassword: e.target.value,
+                                    })
+                                  }
+                                />
+                              </div>
+                            </>
+                          )}
+                        </div>
+                        {inlineAuthError && <p className="form-error-msg">{inlineAuthError}</p>}
+                        <div className="address-form-actions">
+                          <button
+                            type="submit"
+                            className="btn-primary-espresso"
+                            disabled={inlineAuthBusy}
+                          >
+                            {inlineAuthBusy
+                              ? 'Please wait...'
+                              : forgotOtpSent
+                              ? 'Reset Password & Sign In'
+                              : 'Send Reset OTP'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-link-underline"
+                            onClick={() => {
+                              setForgotMode(false);
+                              setForgotOtpSent(false);
+                              setInlineAuthError('');
+                            }}
+                          >
+                            Back to Sign In
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <form className="checkout-inline-auth-form" onSubmit={handleInlineLoginSubmit} noValidate>
+                        <div className="address-form-grid">
+                          <div className="address-field">
+                            <label htmlFor="chk-login-email">Email Address *</label>
+                            <input
+                              id="chk-login-email"
+                              type="email"
+                              placeholder="you@example.com"
+                              value={loginForm.email}
+                              onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                            />
+                          </div>
+                          <div className="address-field">
+                            <label htmlFor="chk-login-pass">Password *</label>
+                            <div className="auth-password-wrap">
+                              <input
+                                id="chk-login-pass"
+                                type={showLoginPass ? 'text' : 'password'}
+                                placeholder="Enter your password"
+                                value={loginForm.password}
+                                onChange={(e) =>
+                                  setLoginForm({ ...loginForm, password: e.target.value })
+                                }
+                              />
+                              <button
+                                type="button"
+                                className="auth-password-toggle"
+                                onClick={() => setShowLoginPass((v) => !v)}
+                                aria-label={showLoginPass ? 'Hide password' : 'Show password'}
+                              >
+                                {showLoginPass ? 'Hide' : 'Show'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        {inlineAuthError && (
+                          <div className="checkout-error-with-action">
+                            <p className="form-error-msg">{inlineAuthError}</p>
+                            <button
+                              type="button"
+                              className="btn-link-underline"
+                              onClick={openInlineForgotFlow}
+                            >
+                              Reset password via Email OTP
+                            </button>
+                          </div>
+                        )}
+                        <div className="address-form-actions">
+                          <button
+                            type="submit"
+                            className="btn-primary-espresso"
+                            disabled={inlineAuthBusy}
+                          >
+                            {inlineAuthBusy ? 'Signing In...' : 'Sign In & Continue Checkout'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-link-underline"
+                            onClick={openInlineForgotFlow}
+                          >
+                            Forgot Password?
+                          </button>
+                        </div>
+                      </form>
+                    )
+                  ) : pendingInlineUser ? (
+                    <form className="checkout-inline-otp-form" onSubmit={handleInlineVerifyOtpSubmit} noValidate>
+                      <p className="auth-info-msg">
+                        {inlineOtpInfo || `Verify 6-digit OTP sent to ${pendingInlineUser.email}`}
+                      </p>
+                      {inlineDevCode && (
+                        <div className="auth-dev-code-banner">
+                          <span>
+                            Email preview code (SMTP off): <strong>{inlineDevCode}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            className="auth-fill-otp-btn"
+                            onClick={() => setInlineOtp(inlineDevCode)}
+                          >
+                            Auto-fill
+                          </button>
+                        </div>
+                      )}
+                      <div className="checkout-otp-inline-row">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          placeholder="Enter 6-digit OTP"
+                          value={inlineOtp}
+                          onChange={(e) => setInlineOtp(e.target.value.replace(/\D/g, ''))}
+                        />
+                        <button
+                          type="submit"
+                          className="btn-primary-espresso"
+                          disabled={inlineAuthBusy}
+                        >
+                          {inlineAuthBusy ? 'Verifying...' : 'Verify Email'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link-underline"
+                          disabled={inlineAuthBusy}
+                          onClick={handleInlineResendOtp}
+                        >
+                          Resend OTP
+                        </button>
+                      </div>
+                      {inlineAuthError && <p className="form-error-msg">{inlineAuthError}</p>}
+                    </form>
+                  ) : (
+                    <form className="checkout-inline-auth-form" onSubmit={handleInlineRegisterSubmit} noValidate>
+                      <div className="address-form-grid">
+                        <div className="address-field">
+                          <label htmlFor="chk-reg-name">Full Name *</label>
+                          <input
+                            id="chk-reg-name"
+                            type="text"
+                            placeholder="First and last name"
+                            value={regForm.name}
+                            onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
+                          />
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="chk-reg-phone">Mobile Number *</label>
+                          <input
+                            id="chk-reg-phone"
+                            type="tel"
+                            maxLength={15}
+                            placeholder="10-digit mobile number"
+                            value={regForm.phone}
+                            onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                          />
+                        </div>
+                        <div className="address-field full-span">
+                          <label htmlFor="chk-reg-email">
+                            Email Address * (6-digit OTP verification required)
+                          </label>
+                          <input
+                            id="chk-reg-email"
+                            type="email"
+                            placeholder="you@example.com"
+                            value={regForm.email}
+                            onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                          />
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="chk-reg-pass">Password *</label>
+                          <div className="auth-password-wrap">
+                            <input
+                              id="chk-reg-pass"
+                              type={showRegPass ? 'text' : 'password'}
+                              placeholder="Minimum 6 characters"
+                              value={regForm.password}
+                              onChange={(e) =>
+                                setRegForm({ ...regForm, password: e.target.value })
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="auth-password-toggle"
+                              onClick={() => setShowRegPass((v) => !v)}
+                            >
+                              {showRegPass ? 'Hide' : 'Show'}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="chk-reg-cpass">Confirm Password *</label>
+                          <div className="auth-password-wrap">
+                            <input
+                              id="chk-reg-cpass"
+                              type={showRegConfirmPass ? 'text' : 'password'}
+                              placeholder="Re-enter password"
+                              value={regForm.confirmPassword}
+                              onChange={(e) =>
+                                setRegForm({ ...regForm, confirmPassword: e.target.value })
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="auth-password-toggle"
+                              onClick={() => setShowRegConfirmPass((v) => !v)}
+                            >
+                              {showRegConfirmPass ? 'Hide' : 'Show'}
+                            </button>
+                          </div>
+                          {regForm.confirmPassword && regForm.password === regForm.confirmPassword && (
+                            <span className="auth-password-status is-valid">✓ Passwords match</span>
+                          )}
+                          {regForm.confirmPassword && regForm.password !== regForm.confirmPassword && (
+                            <span className="auth-password-status is-invalid">
+                              Passwords do not match
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {inlineAuthError && <p className="form-error-msg">{inlineAuthError}</p>}
+                      <button
+                        type="submit"
+                        className="btn-primary-espresso"
+                        disabled={inlineAuthBusy}
+                      >
+                        {inlineAuthBusy
+                          ? 'Sending Verification Code...'
+                          : 'Continue & Verify Email'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* Flipkart / Myntra Style Account & Email Verification Strip inside Step 1 */}
+                  <div className="checkout-account-strip">
+                    <div className="checkout-account-info">
+                      <span className="checkout-account-kicker">VERIFIED CUSTOMER ACCOUNT</span>
+                      <div className="checkout-account-identity">
+                        <strong>{currentUser.name}</strong>
+                        <span>{currentUser.email}</span>
+                        {currentUser.isEmailVerified ? (
+                          <span className="account-verify-badge is-verified">✓ Email Verified</span>
+                        ) : (
+                          <span className="account-verify-badge is-unverified">
+                            Email Unverified
+                            <button
+                              type="button"
+                              className="account-verify-trigger"
+                              disabled={accountVerifyBusy}
+                              onClick={handleTriggerAccountVerify}
+                            >
+                              {accountVerifyBusy ? 'Sending...' : 'Verify Email'}
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                      {passSuccess && (
+                        <span className="auth-password-status is-valid">{passSuccess}</span>
+                      )}
+                    </div>
+                    <div className="checkout-account-actions">
+                      <button
+                        type="button"
+                        className="checkout-link-action"
+                        onClick={() => {
+                          setShowChangePassword((v) => !v);
+                          setPassError('');
+                          setPassSuccess('');
+                        }}
+                      >
+                        {showChangePassword ? 'Close Password' : 'Set / Change Password'}
+                      </button>
+                      <button
+                        type="button"
+                        className="checkout-link-action"
+                        onClick={() => {
+                          setShowInlineRegister(true);
+                          setInlineAuthTab('register');
+                          setInlineAuthError('');
+                        }}
+                      >
+                        Register / Switch Account
+                      </button>
+                    </div>
+                  </div>
+
+                  {!currentUser.isEmailVerified && showAccountVerify && (
+                    <form className="checkout-inline-otp-form" onSubmit={handleConfirmAccountOtp}>
+                      {accountDevCode && (
+                        <div className="auth-dev-code-banner">
+                          <span>
+                            Verification code (SMTP off): <strong>{accountDevCode}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            className="auth-fill-otp-btn"
+                            onClick={() => setAccountOtp(accountDevCode)}
+                          >
+                            Auto-fill
+                          </button>
+                        </div>
+                      )}
+                      <div className="checkout-otp-inline-row">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          placeholder="6-digit OTP"
+                          value={accountOtp}
+                          onChange={(e) => setAccountOtp(e.target.value.replace(/\D/g, ''))}
+                        />
+                        <button
+                          type="submit"
+                          className="btn-primary-espresso"
+                          disabled={accountVerifyBusy}
+                        >
+                          {accountVerifyBusy ? 'Verifying...' : 'Confirm Email OTP'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link-underline"
+                          disabled={accountVerifyBusy}
+                          onClick={handleTriggerAccountVerify}
+                        >
+                          Resend OTP
+                        </button>
+                      </div>
+                      {accountVerifyError && <p className="form-error-msg">{accountVerifyError}</p>}
+                    </form>
+                  )}
+
+                  {showChangePassword && (
+                    <form className="address-form-panel checkout-password-panel" onSubmit={handleUpdatePasswordSubmit}>
+                      <p className="address-form-caption">ACCOUNT SECURITY &mdash; UPDATE PASSWORD</p>
+                      <div className="address-form-grid">
+                        <div className="address-field">
+                          <label htmlFor="chk-upd-pass">New Password *</label>
+                          <div className="auth-password-wrap">
+                            <input
+                              id="chk-upd-pass"
+                              type={showNewPass ? 'text' : 'password'}
+                              placeholder="Minimum 6 characters"
+                              value={passForm.password}
+                              onChange={(e) =>
+                                setPassForm({ ...passForm, password: e.target.value })
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="auth-password-toggle"
+                              onClick={() => setShowNewPass((v) => !v)}
+                            >
+                              {showNewPass ? 'Hide' : 'Show'}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="chk-upd-cpass">Confirm Password *</label>
+                          <div className="auth-password-wrap">
+                            <input
+                              id="chk-upd-cpass"
+                              type={showConfirmNewPass ? 'text' : 'password'}
+                              placeholder="Re-enter new password"
+                              value={passForm.confirmPassword}
+                              onChange={(e) =>
+                                setPassForm({ ...passForm, confirmPassword: e.target.value })
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="auth-password-toggle"
+                              onClick={() => setShowConfirmNewPass((v) => !v)}
+                            >
+                              {showConfirmNewPass ? 'Hide' : 'Show'}
+                            </button>
+                          </div>
+                          {passForm.confirmPassword && passForm.password === passForm.confirmPassword && (
+                            <span className="auth-password-status is-valid">✓ Passwords match</span>
+                          )}
+                          {passForm.confirmPassword && passForm.password !== passForm.confirmPassword && (
+                            <span className="auth-password-status is-invalid">
+                              Passwords do not match
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {passError && <p className="form-error-msg">{passError}</p>}
+                      <div className="address-form-actions">
+                        <button type="submit" className="btn-primary-espresso" disabled={savingPass}>
+                          {savingPass ? 'Updating...' : 'Save Password'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link-underline"
+                          onClick={() => {
+                            setShowChangePassword(false);
+                            setPassError('');
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {addresses.length > 0 && (
+                    <div className="address-cards-stack">
+                      {addresses.map((addr) => {
+                        const isSelected = activeAddress?.id === addr.id;
+                        return (
+                          <label
+                            key={addr.id}
+                            className={`address-radio-card ${isSelected ? 'is-selected' : ''}`}
+                          >
+                            <input
+                              type="radio"
+                              name="shipping-address"
+                              checked={isSelected}
+                              onChange={() => {
+                                setSelectedAddressId(addr.id);
+                                setFormError('');
+                              }}
+                            />
+                            <div className="address-radio-body">
+                              <div className="address-card-top">
+                                <div className="address-card-identity">
+                                  <strong>{addr.name || currentUser.name}</strong>
+                                  {addr.addressType && (
+                                    <span className="address-type-badge">{addr.addressType}</span>
+                                  )}
+                                  {addr.phone && (
+                                    <span className="address-phone-text">{addr.phone}</span>
+                                  )}
+                                </div>
+                                <div className="address-card-actions">
+                                  <button
+                                    type="button"
+                                    className="address-edit-btn"
+                                    title="Edit address"
+                                    aria-label={`Edit address for ${addr.name || currentUser.name}`}
+                                    onClick={(e) => openEditAddressForm(addr, e)}
+                                  >
+                                    <EditIcon size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="address-delete-btn"
+                                    title="Remove address"
+                                    aria-label={`Remove address for ${addr.name || currentUser.name}`}
+                                    onClick={(e) => handleRemoveAddress(addr.id, e)}
+                                  >
+                                    <TrashIcon size={14} />
+                                  </button>
+                                </div>
+                              </div>
+                              <span className="address-line-detail">
+                                {[addr.line1, addr.line2].filter(Boolean).join(', ')}
+                              </span>
+                              <span className="address-line-detail">
+                                {[addr.city, addr.state].filter(Boolean).join(', ')}
+                                {addr.pincode ? (
+                                  <>
+                                    {' '}
+                                    &ndash; <strong>{addr.pincode}</strong>
+                                  </>
+                                ) : null}
+                                {addr.country ? `, ${addr.country}` : ''}
+                              </span>
+                              {addr.latitude != null && addr.longitude != null && (
+                                <span className="address-gps-pill">
+                                  GPS Pin: {Number(addr.latitude).toFixed(4)},{' '}
+                                  {Number(addr.longitude).toFixed(4)}
+                                </span>
+                              )}
+                              {isSelected && (
+                                <span className="address-delivering-tag">Delivering Here</span>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {(addingAddress || addresses.length === 0) && (
+                    <form className="address-form-panel" onSubmit={handleSaveNewAddress} noValidate>
+                      <div className="address-form-header-row">
+                        <p className="address-form-caption">
+                          {editingAddressId ? 'EDIT SHIPPING ADDRESS' : 'ADD A NEW DELIVERY ADDRESS'}
+                        </p>
+                        <button
+                          type="button"
+                          className="checkout-link-action"
+                          onClick={() => setShowMapPicker((v) => !v)}
+                        >
+                          {showMapPicker ? 'Hide Map Picker' : 'Show Live Map & GPS'}
+                        </button>
+                      </div>
+
+                      {showMapPicker && (
+                        <LocationMapPicker
+                          latitude={newAddr.latitude}
+                          longitude={newAddr.longitude}
+                          formattedLocation={newAddr.formattedLocation}
+                          onLocationResolved={handleMapLocationResolved}
+                        />
+                      )}
+
+                      <div className="address-form-grid">
+                        <div className="address-field">
+                          <label htmlFor="ship-name">Full Name (First and Last name) *</label>
+                          <input
+                            id="ship-name"
+                            type="text"
+                            placeholder="Recipient full name"
+                            value={newAddr.name}
+                            onChange={(e) => setNewAddr({ ...newAddr, name: e.target.value })}
+                          />
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="ship-phone">Mobile Number *</label>
+                          <input
+                            id="ship-phone"
+                            type="tel"
+                            maxLength={15}
+                            placeholder="10-digit mobile number"
+                            value={newAddr.phone}
+                            onChange={(e) => setNewAddr({ ...newAddr, phone: e.target.value })}
+                          />
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="ship-country">Country *</label>
+                          <select
+                            id="ship-country"
+                            value={newAddr.countryId}
+                            onChange={handleShippingCountryChange}
+                          >
+                            <option value="">Select country</option>
+                            {countries.map((c) => (
+                              <option key={c.country_id} value={String(c.country_id)}>
+                                {c.country_name}
+                                {c.phone_code ? ` (${c.phone_code})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="ship-state">State *</label>
+                          {shippingStates.length > 0 && !shippingStateManual ? (
+                            <select
+                              id="ship-state"
+                              value={newAddr.stateId}
+                              onChange={handleShippingStateSelect}
+                            >
+                              <option value="">Select state</option>
+                              {shippingStates.map((s) => (
+                                <option key={s.state_id} value={String(s.state_id)}>
+                                  {s.state_name}
+                                </option>
+                              ))}
+                              <option value="__custom__">Other state (enter manually)</option>
+                            </select>
+                          ) : (
+                            <div className="address-custom-state-wrap">
+                              <input
+                                id="ship-state"
+                                type="text"
+                                placeholder="Enter state"
+                                value={newAddr.state}
+                                onChange={(e) =>
+                                  setNewAddr({ ...newAddr, state: e.target.value, stateId: '' })
+                                }
+                              />
+                              {shippingStates.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="address-inline-reset"
+                                  onClick={() => setShippingStateManual(false)}
+                                >
+                                  List
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="ship-city">City / District / Town *</label>
+                          <input
+                            id="ship-city"
+                            type="text"
+                            list="shipping-city-options"
+                            placeholder="Select or type city"
+                            value={newAddr.city}
+                            onChange={(e) => handleShippingCityChange(e.target.value)}
+                          />
+                          <datalist id="shipping-city-options">
+                            {shippingCities.map((ci) => (
+                              <option key={ci.city_id} value={ci.city_name} />
+                            ))}
+                          </datalist>
+                        </div>
+                        <div className="address-field">
+                          <label htmlFor="ship-pincode">Pincode (6 digits) *</label>
+                          <input
+                            id="ship-pincode"
+                            type="text"
+                            maxLength={6}
+                            placeholder="6-digit postal code"
+                            value={newAddr.pincode}
+                            onChange={(e) =>
+                              setNewAddr({ ...newAddr, pincode: e.target.value.replace(/\D/g, '') })
+                            }
+                          />
+                          {newAddr.pincode.length === 6 && (
+                            <span className="auth-password-status is-valid">✓ Valid 6-digit PIN</span>
+                          )}
+                          {newAddr.pincode.length > 0 && newAddr.pincode.length < 6 && (
+                            <span className="auth-password-status is-invalid">
+                              Enter 6-digit PIN code
+                            </span>
+                          )}
+                        </div>
+                        <div className="address-field full-span">
+                          <label htmlFor="ship-line1">Address (House No., Building, Street, Area) *</label>
+                          <input
+                            id="ship-line1"
+                            type="text"
+                            placeholder="House no., building name, street"
+                            value={newAddr.line1}
+                            onChange={(e) => setNewAddr({ ...newAddr, line1: e.target.value })}
+                          />
+                        </div>
+                        <div className="address-field full-span">
+                          <label htmlFor="ship-line2">Locality / Landmark (Optional)</label>
+                          <input
+                            id="ship-line2"
+                            type="text"
+                            placeholder="Apartment, area, or nearby landmark"
+                            value={newAddr.line2}
+                            onChange={(e) => setNewAddr({ ...newAddr, line2: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      {addressTypes.length > 0 && (
+                        <div className="address-type-row">
+                          <span>Address Type</span>
+                          <div className="address-type-pills">
+                            {addressTypes.map((opt) => (
+                              <label
+                                key={opt.code}
+                                className={`address-type-pill ${
+                                  newAddr.addressType === opt.code ? 'is-selected' : ''
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="address-type"
+                                  checked={newAddr.addressType === opt.code}
+                                  onChange={() =>
+                                    setNewAddr({ ...newAddr, addressType: opt.code })
+                                  }
+                                />
+                                <span>{opt.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <label className="checkout-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={newAddr.isDefault}
+                          onChange={(e) => setNewAddr({ ...newAddr, isDefault: e.target.checked })}
+                        />
+                        <span>Make this my default shipping address</span>
+                      </label>
+
+                      {formError && <p className="form-error-msg">{formError}</p>}
+
+                      <div className="address-form-actions">
+                        <button
+                          type="submit"
+                          className="btn-primary-espresso"
+                          disabled={savingAddress}
+                        >
+                          {savingAddress
+                            ? editingAddressId
+                              ? 'Updating...'
+                              : 'Saving...'
+                            : editingAddressId
+                            ? 'Update and Deliver Here'
+                            : 'Save and Deliver Here'}
+                        </button>
+                        {addresses.length > 0 && (
+                          <button
+                            type="button"
+                            className="btn-link-underline"
+                            onClick={() => {
+                              setAddingAddress(false);
+                              setEditingAddressId(null);
+                              setFormError('');
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                  )}
+                </>
+              )}
             </section>
 
-            <section className="checkout-step-box">
+            {/* Step 2: Billing Address */}
+            <section className="checkout-step-box" ref={billingSectionRef}>
               <div className="checkout-step-head">
                 <div className="checkout-step-title">
                   <span className="step-num">2</span>
+                  <h2>Billing Address</h2>
+                </div>
+              </div>
+
+              <label className="checkout-checkbox-row billing-same-toggle">
+                <input
+                  type="checkbox"
+                  checked={billingSameAsShipping}
+                  onChange={(e) => {
+                    setBillingSameAsShipping(e.target.checked);
+                    setBillingError('');
+                  }}
+                />
+                <span>Billing address is the same as shipping address.</span>
+              </label>
+
+              {billingSameAsShipping ? (
+                activeAddress ? (
+                  <div className="billing-mirror-preview">
+                    <strong>{activeAddress.name || currentUser?.name}</strong>
+                    {activeAddress.phone ? ` • ${activeAddress.phone}` : ''}
+                    <p>
+                      {[activeAddress.line1, activeAddress.line2].filter(Boolean).join(', ')},{' '}
+                      {[activeAddress.city, activeAddress.state].filter(Boolean).join(', ')}
+                      {activeAddress.pincode ? ` – ${activeAddress.pincode}` : ''}
+                      {activeAddress.country ? `, ${activeAddress.country}` : ''}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="billing-empty-hint">
+                    Add a shipping address above to auto-fill your billing details.
+                  </p>
+                )
+              ) : (
+                <div className="address-form-panel billing-form-panel">
+                  <p className="address-form-caption">ENTER DIFFERENT BILLING ADDRESS</p>
+                  <div className="address-form-grid">
+                    <div className="address-field">
+                      <label htmlFor="bill-name">Billing Full Name / Company *</label>
+                      <input
+                        id="bill-name"
+                        type="text"
+                        placeholder="Recipient or company name"
+                        value={billingAddr.name}
+                        onChange={(e) => setBillingAddr({ ...billingAddr, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="address-field">
+                      <label htmlFor="bill-phone">Mobile Number *</label>
+                      <input
+                        id="bill-phone"
+                        type="tel"
+                        maxLength={15}
+                        placeholder="10-digit mobile number"
+                        value={billingAddr.phone}
+                        onChange={(e) => setBillingAddr({ ...billingAddr, phone: e.target.value })}
+                      />
+                    </div>
+                    <div className="address-field">
+                      <label htmlFor="bill-country">Country *</label>
+                      <select
+                        id="bill-country"
+                        value={billingAddr.countryId}
+                        onChange={handleBillingCountryChange}
+                      >
+                        <option value="">Select country</option>
+                        {countries.map((c) => (
+                          <option key={c.country_id} value={String(c.country_id)}>
+                            {c.country_name}
+                            {c.phone_code ? ` (${c.phone_code})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="address-field">
+                      <label htmlFor="bill-state">State *</label>
+                      {billingStates.length > 0 && !billingStateManual ? (
+                        <select
+                          id="bill-state"
+                          value={billingAddr.stateId}
+                          onChange={handleBillingStateSelect}
+                        >
+                          <option value="">Select state</option>
+                          {billingStates.map((s) => (
+                            <option key={s.state_id} value={String(s.state_id)}>
+                              {s.state_name}
+                            </option>
+                          ))}
+                          <option value="__custom__">Other state (enter manually)</option>
+                        </select>
+                      ) : (
+                        <div className="address-custom-state-wrap">
+                          <input
+                            id="bill-state"
+                            type="text"
+                            placeholder="Enter state"
+                            value={billingAddr.state}
+                            onChange={(e) =>
+                              setBillingAddr({ ...billingAddr, state: e.target.value, stateId: '' })
+                            }
+                          />
+                          {billingStates.length > 0 && (
+                            <button
+                              type="button"
+                              className="address-inline-reset"
+                              onClick={() => setBillingStateManual(false)}
+                            >
+                              List
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="address-field">
+                      <label htmlFor="bill-city">City / District / Town *</label>
+                      <input
+                        id="bill-city"
+                        type="text"
+                        list="billing-city-options"
+                        placeholder="Select or type city"
+                        value={billingAddr.city}
+                        onChange={(e) => handleBillingCityChange(e.target.value)}
+                      />
+                      <datalist id="billing-city-options">
+                        {billingCities.map((ci) => (
+                          <option key={ci.city_id} value={ci.city_name} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div className="address-field">
+                      <label htmlFor="bill-pincode">Pincode (6 digits) *</label>
+                      <input
+                        id="bill-pincode"
+                        type="text"
+                        maxLength={6}
+                        placeholder="6-digit postal code"
+                        value={billingAddr.pincode}
+                        onChange={(e) =>
+                          setBillingAddr({
+                            ...billingAddr,
+                            pincode: e.target.value.replace(/\D/g, ''),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="address-field full-span">
+                      <label htmlFor="bill-line1">
+                        Billing Street Address (House No., Building, Street) *
+                      </label>
+                      <input
+                        id="bill-line1"
+                        type="text"
+                        placeholder="House no., building name, street"
+                        value={billingAddr.line1}
+                        onChange={(e) => setBillingAddr({ ...billingAddr, line1: e.target.value })}
+                      />
+                    </div>
+                    <div className="address-field full-span">
+                      <label htmlFor="bill-line2">Locality / Landmark (Optional)</label>
+                      <input
+                        id="bill-line2"
+                        type="text"
+                        placeholder="Apartment, area, or nearby landmark"
+                        value={billingAddr.line2}
+                        onChange={(e) => setBillingAddr({ ...billingAddr, line2: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  {billingError && <p className="form-error-msg">{billingError}</p>}
+                </div>
+              )}
+            </section>
+
+            {/* Step 3: Payment Method */}
+            <section className="checkout-step-box">
+              <div className="checkout-step-head">
+                <div className="checkout-step-title">
+                  <span className="step-num">3</span>
                   <h2>Payment Method</h2>
                 </div>
               </div>
 
-              <div className="payment-methods-list">
-                {['UPI / QR', 'Cards (Credit / Debit)', 'Net Banking', 'Cash on Delivery'].map(
-                  (method) => (
-                    <label key={method} className="payment-radio-row">
-                      <input
-                        type="radio"
-                        name="payment-method"
-                        checked={paymentMethod === method}
-                        onChange={() => setPaymentMethod(method)}
-                      />
-                      <span>{method}</span>
-                    </label>
-                  )
-                )}
-              </div>
+              {paymentMethods.length === 0 ? (
+                <p className="billing-empty-hint">Loading active payment options...</p>
+              ) : (
+                <div className="payment-methods-list">
+                  {paymentMethods.map((method) => {
+                    const value = method.label || method.code;
+                    return (
+                      <label key={method.id || value} className="payment-radio-row">
+                        <input
+                          type="radio"
+                          name="payment-method"
+                          checked={paymentMethod === value}
+                          onChange={() => setPaymentMethod(value)}
+                        />
+                        <div className="payment-method-meta">
+                          <span>{method.label}</span>
+                          {method.description && <small>{method.description}</small>}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </section>
+
+            {submitError && <p className="form-error-msg">{submitError}</p>}
 
             <button
               type="button"
               className="btn-primary-espresso checkout-place-btn"
               onClick={handleOrderSubmit}
+              disabled={isSubmitting || bootstrapLoading}
             >
-              <span>Place Order</span>
+              <span>
+                {!currentUser
+                  ? 'Sign In & Place Order'
+                  : isSubmitting
+                  ? 'Placing Order...'
+                  : 'Place Order'}
+              </span>
               <ArrowRightIcon size={15} />
             </button>
 
-            <p className="checkout-secure-note">
-              <LockIcon size={14} />
-              <span>100% Secure Payments</span>
-            </p>
+            {checkoutConfig?.securePaymentNote && (
+              <p className="checkout-secure-note">
+                <LockIcon size={14} />
+                <span>{checkoutConfig.securePaymentNote}</span>
+              </p>
+            )}
           </div>
 
           {/* Right Column */}
@@ -840,7 +2751,10 @@ export function CheckoutPage({
                   <div>
                     <strong>{item.title}</strong>
                     <span>
-                      Qty {item.qty} &bull; &#8377;{(item.price * item.qty).toLocaleString('en-IN')}
+                      Qty {item.qty} &bull; {currency}
+                      {(toPriceNumber(item.price) * toQuantityNumber(item.qty, 0)).toLocaleString(
+                        'en-IN'
+                      )}
                     </span>
                   </div>
                 </div>
@@ -850,15 +2764,33 @@ export function CheckoutPage({
             <div className="checkout-totals">
               <div className="summary-row">
                 <span>Subtotal</span>
-                <span>&#8377;{subtotal.toLocaleString('en-IN')}</span>
+                <span>
+                  {currency}
+                  {toPriceNumber(subtotal).toLocaleString('en-IN')}
+                </span>
               </div>
               <div className="summary-row">
                 <span>Shipping</span>
-                <span>{shipping === 0 ? 'Free' : `₹${shipping}`}</span>
+                <span>
+                  {shipping === 0
+                    ? 'Free'
+                    : `${currency}${toPriceNumber(shipping).toLocaleString('en-IN')}`}
+                </span>
               </div>
+              {freeThreshold > 0 && freeRemaining > 0 && (
+                <p className="checkout-free-shipping-note">
+                  Add {currency}
+                  {toPriceNumber(freeRemaining).toLocaleString('en-IN')} more for complimentary
+                  delivery (orders over {currency}
+                  {toPriceNumber(freeThreshold).toLocaleString('en-IN')}).
+                </p>
+              )}
               <div className="summary-row summary-total-row">
                 <span>Total</span>
-                <strong>&#8377;{total.toLocaleString('en-IN')}</strong>
+                <strong>
+                  {currency}
+                  {toPriceNumber(total).toLocaleString('en-IN')}
+                </strong>
               </div>
             </div>
           </aside>

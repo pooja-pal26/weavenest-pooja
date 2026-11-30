@@ -1,82 +1,109 @@
-import React, { useState, useRef } from 'react';
-import { BRAND_ASSETS } from '../data/catalog';
-import { ArrowRightIcon } from './Icons';
+import React, { useState } from 'react';
+import { useInfiniteMediaSlider } from '../hooks/useInfiniteMediaSlider';
+import { ArrowLeftIcon, ArrowRightIcon } from './Icons';
 
-export default function HeroSection({ onExploreCollection, onDiscoverStory }) {
+const SLIDE_INTERVAL_MS = 4000;
+
+export default function HeroSection({
+  slides = [],
+  loading = false,
+  onExploreCollection,
+  onDiscoverStory,
+}) {
   const [isMuted, setIsMuted] = useState(true);
-  const videoRef = useRef(null);
+  const {
+    activeIndex,
+    prevIndex,
+    totalSlides,
+    currentSlide,
+    goTo,
+    goNext,
+    goPrev,
+    setVideoRef,
+    handleVideoEnded,
+  } = useInfiniteMediaSlider(slides, { imageDurationMs: SLIDE_INTERVAL_MS });
 
-  const toggleSound = () => {
-    if (videoRef.current) {
-      videoRef.current.muted = !videoRef.current.muted;
-      setIsMuted(videoRef.current.muted);
-    }
-  };
+  const isVideoSlide = currentSlide?.mediaType === 'video';
+  const nextIndex = totalSlides > 0 ? (activeIndex + 1) % totalSlides : 0;
+
+  const activeEyebrow = isVideoSlide
+    ? 'THE FESTIVE COLLECTION'
+    : currentSlide?.title || 'THE FESTIVE COLLECTION';
+
+  const activeSubtitle =
+    currentSlide?.description ||
+    'Discover beautiful sarees and timeless silhouettes made for moments worth keeping.';
+
+  const activeBottomLabel = isVideoSlide ? 'Featured in Film' : 'Featured Weave';
+  const activeBottomTitle =
+    currentSlide?.title || 'Deep Maroon Banarasi Brocade Silk Saree';
 
   return (
-    <section className="hero-section" id="top">
-      {/* Full-Page Background Video Layer */}
+    <section
+      className={`hero-section ${slides.length === 0 ? 'is-loading' : ''}`}
+      id="top"
+      aria-label="Hero showcase"
+      aria-roledescription="carousel"
+      aria-busy={loading}
+    >
+      {/* Dynamic Infinite Background Media Layer (Video + Images from Backend API) */}
       <div className="hero-media-layer">
-        <video
-          ref={videoRef}
-          className="hero-bg-video"
-          autoPlay
-          loop
-          muted={isMuted}
-          playsInline
-          poster={BRAND_ASSETS.heroSareeImg}
-        >
-          <source src={BRAND_ASSETS.heroVideo} type="video/mp4" />
-          <img
-            src={BRAND_ASSETS.heroSareeImg}
-            alt="Woman draped in a deep maroon Banarasi silk saree with gold zari motifs"
-            className="hero-bg-video"
-          />
-        </video>
-        <div className="hero-gradient-overlay" aria-hidden="true" />
-        <div className="hero-vignette-overlay" aria-hidden="true" />
-      </div>
+        {slides.map((slide, idx) => {
+          const isCurrent = idx === activeIndex;
+          const isPrev = idx === prevIndex && idx !== activeIndex;
+          const isInitialCurrent = isCurrent && prevIndex === activeIndex;
+          const isNearActive = isCurrent || isPrev || idx === nextIndex;
+          const isVideo = slide.mediaType === 'video';
 
-      {/* Top Advertisement Campaign Header */}
-      <div className="container hero-top-ad-bar">
-        <div className="hero-ad-live-pill">
-          <span className="hero-ad-pulsing-dot" />
-          <span>CAMPAIGN FILM &bull; FESTIVE &apos;26</span>
-        </div>
+          return (
+            <div
+              key={slide.id}
+              className={`hero-slide-frame ${
+                isInitialCurrent ? 'is-initial' : isCurrent ? 'is-open' : ''
+              } ${isPrev ? 'is-prev' : ''}`}
+              aria-hidden={!isCurrent}
+            >
+              {isVideo ? (
+                <video
+                  ref={setVideoRef(slide.id)}
+                  className="hero-slide-media"
+                  autoPlay={isCurrent}
+                  muted={isMuted}
+                  playsInline
+                  preload={isNearActive ? 'auto' : 'metadata'}
+                  poster={slide.thumbnailUrl || undefined}
+                  onEnded={() => handleVideoEnded(slide.id)}
+                  onError={() => handleVideoEnded(slide.id)}
+                >
+                  <source src={slide.mediaUrl} type="video/mp4" />
+                  {slide.thumbnailUrl && (
+                    <img
+                      src={slide.thumbnailUrl}
+                      alt={slide.title || 'Campaign film'}
+                      className="hero-slide-media"
+                    />
+                  )}
+                </video>
+              ) : (
+                <img
+                  src={slide.mediaUrl || slide.thumbnailUrl}
+                  alt={slide.title || 'WeaveNest showcase'}
+                  className="hero-slide-media hero-slide-img"
+                  loading={isNearActive ? 'eager' : 'lazy'}
+                />
+              )}
+            </div>
+          );
+        })}
 
-        <button
-          type="button"
-          className="hero-sound-pill"
-          onClick={toggleSound}
-          aria-label={isMuted ? 'Unmute video audio' : 'Mute video audio'}
-          title={isMuted ? 'Click to Unmute' : 'Click to Mute'}
-        >
-          {isMuted ? (
-            <>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <line x1="23" y1="9" x2="17" y2="15" />
-                <line x1="17" y1="9" x2="23" y2="15" />
-              </svg>
-              <span>Sound Off</span>
-            </>
-          ) : (
-            <>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
-              </svg>
-              <span>Sound On</span>
-            </>
-          )}
-        </button>
+        {slides.length > 0 && <div className="hero-gradient-overlay" aria-hidden="true" />}
       </div>
 
       {/* Main Hero Copy Container */}
       <div className="container hero-content-container">
         <div className="hero-copy">
           <div className="hero-eyebrow-row">
-            <span className="hero-eyebrow">THE FESTIVE COLLECTION</span>
+            <span className="hero-eyebrow">{activeEyebrow}</span>
             <span className="hero-eyebrow-line" aria-hidden="true" />
           </div>
 
@@ -86,9 +113,7 @@ export default function HeroSection({ onExploreCollection, onDiscoverStory }) {
             woven for today.
           </h1>
 
-          <p className="hero-subtitle">
-            Discover beautiful sarees and timeless silhouettes made for moments worth keeping.
-          </p>
+          <p className="hero-subtitle">{activeSubtitle}</p>
 
           <div className="hero-cta-row">
             <button
@@ -111,13 +136,78 @@ export default function HeroSection({ onExploreCollection, onDiscoverStory }) {
         </div>
       </div>
 
+      {/* Scalable Unnumbered Dots & Navigation Arrows (Video + All Image Slides) */}
+      {totalSlides > 1 && (
+        <div className="container hero-stage-bar">
+          <div className="hero-stage-dots" role="tablist" aria-label="Hero showcase slides">
+            {slides.map((slide, idx) => {
+              const isActive = idx === activeIndex;
+              const isSlideVideo = slide.mediaType === 'video';
+              const duration = slide.durationMs || SLIDE_INTERVAL_MS;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`hero-dot ${isActive ? 'is-active' : ''} ${
+                    isSlideVideo ? 'is-video-dot' : ''
+                  }`}
+                  onClick={() => goTo(idx)}
+                  aria-label={`Show ${slide.title || 'slide'}`}
+                >
+                  {isActive && !isSlideVideo && (
+                    <span
+                      key={`progress-${activeIndex}`}
+                      className="hero-dot-progress"
+                      style={{ animationDuration: `${duration}ms` }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hero-stage-arrows">
+            {isVideoSlide && (
+              <button
+                type="button"
+                className="hero-sound-pill"
+                onClick={() => setIsMuted((prev) => !prev)}
+                aria-label={isMuted ? 'Unmute video audio' : 'Mute video audio'}
+                title={isMuted ? 'Click to Unmute' : 'Click to Mute'}
+              >
+                <span>{isMuted ? 'Sound Off' : 'Sound On'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="hero-stage-arrow-btn"
+              onClick={goPrev}
+              aria-label="Previous slide"
+            >
+              <ArrowLeftIcon size={14} />
+            </button>
+            <button
+              type="button"
+              className="hero-stage-arrow-btn"
+              onClick={goNext}
+              aria-label="Next slide"
+            >
+              <ArrowRightIcon size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Bottom Shoppable Commercial Bar */}
       <div className="hero-bottom-ad-bar">
         <div className="container hero-bottom-ad-inner">
           <div className="hero-bottom-ad-left">
             <span className="hero-bottom-ad-icon">✦</span>
             <div className="hero-bottom-ad-text">
-              <strong>Featured in Film:</strong> Deep Maroon Banarasi Brocade Silk Saree
+              <strong>{activeBottomLabel}:</strong> {activeBottomTitle}
             </div>
           </div>
 
@@ -132,7 +222,7 @@ export default function HeroSection({ onExploreCollection, onDiscoverStory }) {
             className="hero-bottom-ad-btn"
             onClick={onExploreCollection}
           >
-            <span>Shop The Look</span>
+            <span>Explore the Collection</span>
             <ArrowRightIcon size={13} />
           </button>
         </div>
@@ -140,4 +230,3 @@ export default function HeroSection({ onExploreCollection, onDiscoverStory }) {
     </section>
   );
 }
-

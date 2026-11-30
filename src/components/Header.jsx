@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { BRAND_ASSETS, NAV_DROPDOWNS } from '../data/catalog';
 import {
   SearchIcon,
   UserIcon,
@@ -11,6 +10,7 @@ import {
 } from './Icons';
 
 export default function Header({
+  config,
   currentRoute,
   currentUser,
   wishlistCount,
@@ -20,6 +20,7 @@ export default function Header({
   onNavigate,
   onNavigateCollection,
   onOpenBagDrawer,
+  onLogout,
 }) {
   const [openDropdown, setOpenDropdown] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -28,6 +29,10 @@ export default function Header({
   const [mobileAccordion, setMobileAccordion] = useState(null);
   const navRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  const navDropdowns = config?.navDropdowns || [];
+  const navLinks = config?.navLinks || [];
+  const desktopLinks = navLinks.filter((l) => !l.mobileOnly);
 
   useEffect(() => {
     setLocalQuery(searchQuery || '');
@@ -72,6 +77,14 @@ export default function Header({
     onNavigate(route);
   };
 
+  const handleNavItemClick = (link) => {
+    if (link.type === 'route' && link.route) {
+      handleRouteNav(link.route);
+    } else if (link.filter) {
+      handleCollectionNav(link.filter);
+    }
+  };
+
   const handleSearchFormSubmit = (e) => {
     e.preventDefault();
     onSearchSubmit(localQuery);
@@ -93,7 +106,7 @@ export default function Header({
           </button>
 
           <a
-            href="#/"
+            href="/"
             className="brand-logo-link desktop-logo-link"
             aria-label="The Weavenest Home"
             onClick={(e) => {
@@ -101,16 +114,18 @@ export default function Header({
               handleRouteNav('/');
             }}
           >
-            <img
-              src={BRAND_ASSETS.logoHeader}
-              alt="WeaveNest — The tradition of threads"
-              className="brand-logo-img"
-            />
+            {config?.headerLogoUrl && (
+              <img
+                src={config.headerLogoUrl}
+                alt={config.headerLogoAlt}
+                className="brand-logo-img"
+              />
+            )}
           </a>
         </div>
 
         <a
-          href="#/"
+          href="/"
           className="brand-logo-link mobile-logo-link"
           aria-label="The Weavenest Home"
           onClick={(e) => {
@@ -118,41 +133,37 @@ export default function Header({
             handleRouteNav('/');
           }}
         >
-          <img
-            src={BRAND_ASSETS.logoHeader}
-            alt="WeaveNest — The tradition of threads"
-            className="brand-logo-img"
-          />
+          {config?.headerLogoUrl && (
+            <img
+              src={config.headerLogoUrl}
+              alt={config.headerLogoAlt}
+              className="brand-logo-img"
+            />
+          )}
         </a>
 
         <nav className="desktop-nav" aria-label="Primary navigation">
-          {['Sarees', 'Suits & Sets'].map((menuName) => {
-            const isOpen = openDropdown === menuName;
+          {navDropdowns.map((dropdown) => {
+            const isOpen = openDropdown === dropdown.key;
             return (
               <div
-                key={menuName}
+                key={dropdown.key}
                 className="nav-dropdown-wrapper"
-                onMouseEnter={() => setOpenDropdown(menuName)}
+                onMouseEnter={() => setOpenDropdown(dropdown.key)}
                 onMouseLeave={() => setOpenDropdown(null)}
               >
                 <button
                   type="button"
                   className={`nav-link nav-dropdown-btn ${isOpen ? 'is-active' : ''}`}
                   aria-expanded={isOpen}
-                  onClick={() =>
-                    handleCollectionNav(
-                      menuName === 'Sarees'
-                        ? { category: 'Sarees', title: 'Sarees', subtitle: 'Grace in every weave' }
-                        : { category: 'Suits & Sets', title: 'Suits & Sets', subtitle: 'Tailored heritage silhouettes' }
-                    )
-                  }
+                  onClick={() => handleCollectionNav(dropdown.defaultFilter)}
                 >
-                  <span>{menuName}</span>
+                  <span>{dropdown.label}</span>
                   <ChevronDownIcon size={12} />
                 </button>
                 {isOpen && (
                   <div className="nav-dropdown-panel" role="menu">
-                    {NAV_DROPDOWNS[menuName].map((item) => (
+                    {(dropdown.items || []).map((item) => (
                       <button
                         key={item.label}
                         type="button"
@@ -161,7 +172,7 @@ export default function Header({
                         onClick={() => handleCollectionNav(item.filter)}
                       >
                         <span>{item.label}</span>
-                        <span className="nav-dropdown-tag">{item.tag}</span>
+                        {item.tag && <span className="nav-dropdown-tag">{item.tag}</span>}
                       </button>
                     ))}
                   </div>
@@ -170,43 +181,37 @@ export default function Header({
             );
           })}
 
-          <button
-            type="button"
-            className={`nav-link ${currentRoute === '/collections' ? 'is-current' : ''}`}
-            onClick={() =>
-              handleCollectionNav({
-                occasion: 'festive',
-                title: 'Festive Edit',
-                subtitle: 'Heirloom weaves crafted for celebrations',
-              })
-            }
-          >
-            Festive Edit
-          </button>
+          {desktopLinks.map((link) => {
+            const isCurrent =
+              link.type === 'route'
+                ? currentRoute === link.route
+                : link.label === 'Festive Edit' && currentRoute === '/collections';
+            return (
+              <React.Fragment key={link.label}>
+                {link.showDividerBefore && <span className="nav-divider" aria-hidden="true" />}
+                <button
+                  type="button"
+                  className={`nav-link ${isCurrent ? 'is-current' : ''}`}
+                  onClick={() => handleNavItemClick(link)}
+                >
+                  {link.label}
+                </button>
+              </React.Fragment>
+            );
+          })}
 
-          <span className="nav-divider" aria-hidden="true" />
-
-          <button
-            type="button"
-            className="nav-link"
-            onClick={() =>
-              handleCollectionNav({
-                category: 'All',
-                title: 'New Arrivals',
-                subtitle: 'Thoughtfully curated seasonal weaves',
-              })
-            }
-          >
-            New Arrivals
-          </button>
-
-          <button
-            type="button"
-            className={`nav-link ${currentRoute === '/our-story' ? 'is-current' : ''}`}
-            onClick={() => handleRouteNav('/our-story')}
-          >
-            Our Story
-          </button>
+          {currentUser?.role === 'admin' && (
+            <>
+              <span className="nav-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className={`nav-link ${currentRoute === '/admin' ? 'is-current' : ''}`}
+                onClick={() => handleRouteNav('/admin')}
+              >
+                Admin
+              </button>
+            </>
+          )}
         </nav>
 
         <div className="header-actions">
@@ -223,11 +228,33 @@ export default function Header({
           <button
             type="button"
             className="icon-action-btn header-account-btn"
-            aria-label={currentUser ? 'Account' : 'Sign In'}
+            aria-label={currentUser ? `Account (${currentUser.name})` : 'Login'}
             onClick={() => handleRouteNav(currentUser ? '/account' : '/login')}
           >
             <UserIcon size={20} />
+            {currentUser && <span className="header-account-dot" aria-hidden="true" />}
           </button>
+
+          {currentUser ? (
+            <button
+              type="button"
+              className="header-auth-pill-btn is-logout"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onLogout?.();
+              }}
+            >
+              Logout
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="header-auth-pill-btn is-login"
+              onClick={() => handleRouteNav('/login')}
+            >
+              Login
+            </button>
+          )}
 
           <button
             type="button"
@@ -265,7 +292,9 @@ export default function Header({
               ref={searchInputRef}
               type="search"
               className="header-search-input"
-              placeholder="Search Banarasi silk, cotton sarees, suit sets..."
+              placeholder={
+                config?.searchPlaceholder || 'Search Banarasi silk, cotton sarees, suit sets...'
+              }
               value={localQuery}
               onChange={(e) => setLocalQuery(e.target.value)}
             />
@@ -297,22 +326,22 @@ export default function Header({
               Home
             </button>
 
-            {['Sarees', 'Suits & Sets'].map((group) => {
-              const expanded = mobileAccordion === group;
+            {navDropdowns.map((dropdown) => {
+              const expanded = mobileAccordion === dropdown.key;
               return (
-                <div key={group} className="mobile-accordion-group">
+                <div key={dropdown.key} className="mobile-accordion-group">
                   <button
                     type="button"
                     className="mobile-accordion-trigger"
                     aria-expanded={expanded}
-                    onClick={() => setMobileAccordion(expanded ? null : group)}
+                    onClick={() => setMobileAccordion(expanded ? null : dropdown.key)}
                   >
-                    <span>{group}</span>
+                    <span>{dropdown.label}</span>
                     <ChevronDownIcon size={14} />
                   </button>
                   {expanded && (
                     <div className="mobile-accordion-items">
-                      {NAV_DROPDOWNS[group].map((item) => (
+                      {(dropdown.items || []).map((item) => (
                         <button
                           key={item.label}
                           type="button"
@@ -327,44 +356,42 @@ export default function Header({
               );
             })}
 
-            <button
-              type="button"
-              onClick={() =>
-                handleCollectionNav({
-                  occasion: 'festive',
-                  title: 'Festive Edit',
-                  subtitle: 'Heirloom weaves crafted for celebrations',
-                })
-              }
-            >
-              Festive Edit
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                handleCollectionNav({
-                  category: 'All',
-                  title: 'New Arrivals',
-                  subtitle: 'Thoughtfully curated seasonal weaves',
-                })
-              }
-            >
-              New Arrivals
-            </button>
-            <button type="button" onClick={() => handleRouteNav('/our-story')}>
-              Our Story
-            </button>
-            <button type="button" onClick={() => handleRouteNav('/blog')}>
-              Our Blog
-            </button>
+            {navLinks.map((link) => (
+              <button
+                key={link.label}
+                type="button"
+                onClick={() => handleNavItemClick(link)}
+              >
+                {link.label}
+              </button>
+            ))}
 
             <div className="mobile-drawer-utility">
-              <button
-                type="button"
-                onClick={() => handleRouteNav(currentUser ? '/account' : '/login')}
-              >
-                {currentUser ? 'Account' : 'Sign In'}
-              </button>
+              {currentUser?.role === 'admin' && (
+                <button type="button" onClick={() => handleRouteNav('/admin')}>
+                  Admin Panel
+                </button>
+              )}
+              {currentUser ? (
+                <>
+                  <button type="button" onClick={() => handleRouteNav('/account')}>
+                    My Account ({currentUser.name})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onLogout?.();
+                    }}
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => handleRouteNav('/login')}>
+                  Login
+                </button>
+              )}
               <button type="button" onClick={() => handleRouteNav('/wishlist')}>
                 Wishlist ({wishlistCount})
               </button>
