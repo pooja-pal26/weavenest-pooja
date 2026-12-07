@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { storeService } from '../../services/storeService';
 import AdminDataTable from './AdminDataTable';
-import { TrashIcon } from '../Icons';
+import { EditIcon, TrashIcon } from '../Icons';
 
 const ORDER_STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'];
@@ -11,6 +11,16 @@ export default function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [trackingOrder, setTrackingOrder] = useState(null);
+  const [trackingForm, setTrackingForm] = useState({
+    order_status: 'pending',
+    courier_partner: '',
+    tracking_number: '',
+    current_location: '',
+    estimated_delivery: '',
+    note: '',
+  });
+  const [savingTracking, setSavingTracking] = useState(false);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -63,6 +73,37 @@ export default function AdminOrders() {
       await loadOrders();
     } catch (err) {
       setError(err?.message || 'Could not delete order.');
+    }
+  };
+
+  const handleOpenTracking = (row) => {
+    setTrackingOrder(row);
+    setTrackingForm({
+      order_status: row.order_status || 'pending',
+      courier_partner: row.courier_partner || 'WeaveNest Express',
+      tracking_number: row.tracking_number || '',
+      current_location: row.current_location || '',
+      estimated_delivery: row.estimated_delivery
+        ? String(row.estimated_delivery).slice(0, 10)
+        : '',
+      note: '',
+    });
+    setError('');
+  };
+
+  const handleSaveTracking = async (e) => {
+    e.preventDefault();
+    if (!trackingOrder) return;
+    setSavingTracking(true);
+    setError('');
+    try {
+      await storeService.updateOrderTracking(trackingOrder.order_id, trackingForm);
+      setTrackingOrder(null);
+      await loadOrders();
+    } catch (err) {
+      setError(err?.message || 'Could not update tracking details.');
+    } finally {
+      setSavingTracking(false);
     }
   };
 
@@ -153,6 +194,22 @@ export default function AdminOrders() {
       ),
     },
     {
+      key: 'tracking',
+      label: 'Tracking',
+      sortable: false,
+      render: (row) => (
+        <button
+          type="button"
+          className="admin-row-action-btn"
+          aria-label={`Update tracking for ${row.order_number}`}
+          title="Update shipment tracking"
+          onClick={() => handleOpenTracking(row)}
+        >
+          <EditIcon size={15} />
+        </button>
+      ),
+    },
+    {
       key: 'delete',
       label: 'Delete',
       sortable: false,
@@ -181,6 +238,105 @@ export default function AdminOrders() {
         <p className="auth-error-msg admin-error-box" role="alert">
           {error}
         </p>
+      )}
+
+      {trackingOrder && (
+        <form className="admin-crud-form" onSubmit={handleSaveTracking}>
+          <div className="admin-crud-form-head">
+            <h3>Update Shipment Tracking &bull; {trackingOrder.order_number}</h3>
+            <button
+              type="button"
+              className="btn-link-underline"
+              onClick={() => setTrackingOrder(null)}
+            >
+              Close
+            </button>
+          </div>
+          <div className="admin-form-grid">
+            <div className="auth-field">
+              <label htmlFor="trk-status">Order Status</label>
+              <select
+                id="trk-status"
+                className="admin-select-input"
+                value={trackingForm.order_status}
+                onChange={(e) =>
+                  setTrackingForm((p) => ({ ...p, order_status: e.target.value }))
+                }
+              >
+                {ORDER_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="auth-field">
+              <label htmlFor="trk-courier">Courier Partner</label>
+              <input
+                id="trk-courier"
+                type="text"
+                placeholder="WeaveNest Express / BlueDart / Delhivery"
+                value={trackingForm.courier_partner}
+                onChange={(e) =>
+                  setTrackingForm((p) => ({ ...p, courier_partner: e.target.value }))
+                }
+              />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="trk-awb">Tracking / AWB Number</label>
+              <input
+                id="trk-awb"
+                type="text"
+                placeholder="WNTRK123456"
+                value={trackingForm.tracking_number}
+                onChange={(e) =>
+                  setTrackingForm((p) => ({ ...p, tracking_number: e.target.value }))
+                }
+              />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="trk-loc">Current Hub / Location</label>
+              <input
+                id="trk-loc"
+                type="text"
+                placeholder="Varanasi Loom Hub / Lucknow Dispatch Center"
+                value={trackingForm.current_location}
+                onChange={(e) =>
+                  setTrackingForm((p) => ({ ...p, current_location: e.target.value }))
+                }
+              />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="trk-eta">Estimated Delivery Date</label>
+              <input
+                id="trk-eta"
+                type="date"
+                value={trackingForm.estimated_delivery}
+                onChange={(e) =>
+                  setTrackingForm((p) => ({ ...p, estimated_delivery: e.target.value }))
+                }
+              />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="trk-note">Tracking Update Note</label>
+              <input
+                id="trk-note"
+                type="text"
+                placeholder="Dispatched from Varanasi sorting facility"
+                value={trackingForm.note}
+                onChange={(e) => setTrackingForm((p) => ({ ...p, note: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="admin-crud-form-foot">
+            <span className="admin-cell-sub">
+              Customer sees these updates live on /track-order/{trackingOrder.order_number}
+            </span>
+            <button type="submit" className="btn-primary-espresso" disabled={savingTracking}>
+              {savingTracking ? 'Saving...' : 'Save Tracking Update'}
+            </button>
+          </div>
+        </form>
       )}
 
       {loading ? (

@@ -22,13 +22,22 @@ import {
 } from './components/EditorialPages';
 import AuthPage from './components/AuthPage';
 import AdminPage from './components/admin/AdminPage';
-import { EMPTY_CART_SUMMARY, storeService } from './services/storeService';
+import AccountPage from './components/AccountPage';
+import OrderTrackingPage from './components/OrderTrackingPage';
+import { EMPTY_CART_SUMMARY, isAdminUser, storeService } from './services/storeService';
 import { toQuantityNumber } from './utils/pricing';
 
 function normalizeRoutePath(rawPath) {
   if (!rawPath || rawPath === '/') return '/';
   const withLeadingSlash = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
-  return withLeadingSlash.length > 1 ? withLeadingSlash.replace(/\/+$/, '') : '/';
+  const trimmed = withLeadingSlash.length > 1 ? withLeadingSlash.replace(/\/+$/, '') : '/';
+  if (trimmed.toLowerCase().startsWith('/product/')) {
+    return `/product/${trimmed.slice('/product/'.length)}`;
+  }
+  if (trimmed.toLowerCase().startsWith('/track-order/')) {
+    return `/track-order/${trimmed.slice('/track-order/'.length)}`;
+  }
+  return trimmed.toLowerCase();
 }
 
 function getCurrentRoute() {
@@ -183,7 +192,8 @@ export default function App() {
   useEffect(() => {
     const userId = currentUser?.user_id || currentUser?.id;
     if (!userId) return;
-    if (route !== '/checkout' && route !== '/account') return;
+    const isAccountRoute = route === '/account' || route.startsWith('/account/');
+    if (route !== '/checkout' && !isAccountRoute) return;
 
     let mounted = true;
     storeService.fetchAddresses(userId).then((addr) => {
@@ -192,9 +202,9 @@ export default function App() {
       }
     });
 
-    if (route === '/account') {
+    if (isAccountRoute) {
       storeService.fetchOrders(userId).then((ord) => {
-        if (mounted && Array.isArray(ord) && ord.length > 0) {
+        if (mounted && Array.isArray(ord)) {
           setOrders(ord);
         }
       });
@@ -267,14 +277,15 @@ export default function App() {
       navigate(target);
       return;
     }
-    if (postLoginRoute && postLoginRoute === '/checkout') {
+    if (postLoginRoute && postLoginRoute !== '/' && postLoginRoute !== '/login') {
+      const target = postLoginRoute;
       setPostLoginRoute('/');
       showToast(welcomeMsg);
-      navigate('/checkout');
+      navigate(target);
       return;
     }
     showToast(welcomeMsg);
-    navigate('/account');
+    navigate(isAdminUser(user) ? '/admin' : '/account');
   };
 
   const handleLogin = async ({ email, password }) => {
@@ -364,7 +375,7 @@ export default function App() {
     return user;
   };
 
-  const handleLogout = () => {
+  const handleLogout = (redirectTo = '/') => {
     storeService.logoutUser();
     setCurrentUser(null);
     setWishlistIds([]);
@@ -375,7 +386,7 @@ export default function App() {
       setCartSummary(snapshot.summary);
     });
     showToast('You have been signed out.');
-    navigate('/');
+    navigate(typeof redirectTo === 'string' ? redirectTo : '/');
   };
 
   const handleToggleWishlist = (productId) => {
@@ -621,6 +632,14 @@ export default function App() {
           onAddToBag={handleAddToBag}
           onBuyNow={handleBuyNow}
           onSelectProduct={(prod) => navigate(`/product/${prod.id}`)}
+          onSelectBrand={(brandName) =>
+            navigateCollection({
+              category: 'All',
+              brand: brandName,
+              title: brandName,
+              subtitle: `Curated ${brandName} weaves and ensembles`,
+            })
+          }
         />
       );
     }
@@ -671,6 +690,7 @@ export default function App() {
             navigate('/login');
           }}
           onBackToShop={() => navigate('/')}
+          onTrackOrder={(orderNum) => navigate(`/track-order/${encodeURIComponent(orderNum)}`)}
         />
       );
     }
@@ -701,6 +721,14 @@ export default function App() {
         <AdminPage
           currentUser={currentUser}
           onNavigate={navigate}
+          onRequireLogin={() => {
+            setPostLoginRoute('/admin');
+            navigate('/login');
+          }}
+          onSwitchAccount={() => {
+            setPostLoginRoute('/admin');
+            handleLogout('/login');
+          }}
           onLogout={handleLogout}
           onStorefrontConfigUpdated={async () => {
             const [sc, fc] = await Promise.all([
@@ -714,17 +742,82 @@ export default function App() {
       );
     }
 
+    const accountSectionMap = {
+      '/account': 'profile',
+      '/account/orders': 'orders',
+      '/account/addresses': 'addresses',
+      '/account/security': 'security',
+      '/account/upi': 'upi',
+      '/account/cards': 'cards',
+    };
+
+    if (route === '/track-order' || route.startsWith('/track-order/')) {
+      const orderNum =
+        route === '/track-order'
+          ? ''
+          : decodeURIComponent(route.slice('/track-order/'.length));
+      return (
+        <OrderTrackingPage
+          initialOrderNumber={orderNum}
+          currentUser={currentUser}
+          orders={orders}
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    if (accountSectionMap[route]) {
+      return (
+        <AccountPage
+          activeSection={accountSectionMap[route]}
+          currentUser={currentUser}
+          orders={orders}
+          addresses={addresses}
+          catalogProducts={catalogProducts}
+          wishlistCount={wishlistIds.length}
+          bagCount={totalBagCount}
+          onUpdateProfile={handleUpdateProfile}
+          onSendVerification={handleSendVerification}
+          onVerifyEmail={handleVerifyEmail}
+          onCreateAddress={handleCreateAddress}
+          onUpdateAddress={handleUpdateAddress}
+          onDeleteAddress={handleDeleteAddress}
+          onOrdersUpdated={async () => {
+            if (currentUserId) {
+              const ord = await storeService.fetchOrders(currentUserId);
+              if (Array.isArray(ord)) setOrders(ord);
+            }
+          }}
+          onLogout={handleLogout}
+          onNavigate={navigate}
+          onNotify={showToast}
+        />
+      );
+    }
+
     if (route === '/login') {
       if (currentUser) {
         return (
-          <CareAndLegalPage
-            pageKey="account"
+          <AccountPage
+            activeSection="profile"
+            currentUser={currentUser}
             orders={orders}
             addresses={addresses}
-            currentUser={currentUser}
+            catalogProducts={catalogProducts}
+            wishlistCount={wishlistIds.length}
+            bagCount={totalBagCount}
             onUpdateProfile={handleUpdateProfile}
             onSendVerification={handleSendVerification}
             onVerifyEmail={handleVerifyEmail}
+            onCreateAddress={handleCreateAddress}
+            onUpdateAddress={handleUpdateAddress}
+            onDeleteAddress={handleDeleteAddress}
+            onOrdersUpdated={async () => {
+              if (currentUserId) {
+                const ord = await storeService.fetchOrders(currentUserId);
+                if (Array.isArray(ord)) setOrders(ord);
+              }
+            }}
             onLogout={handleLogout}
             onNavigate={navigate}
             onNotify={showToast}
@@ -767,7 +860,6 @@ export default function App() {
       '/returns': 'returns',
       '/faqs': 'faqs',
       '/contact': 'contact',
-      '/account': 'account',
       '/privacy-policy': 'privacy',
       '/terms': 'terms',
     };
@@ -821,6 +913,7 @@ export default function App() {
 
       <Header
         config={siteConfig}
+        products={catalogProducts}
         currentRoute={route}
         currentUser={currentUser}
         wishlistCount={wishlistIds.length}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { storeService } from '../../services/storeService';
+import { isAdminUser, storeService } from '../../services/storeService';
 import { ADMIN_MENU_ITEMS } from './adminMenu';
 import AdminLayout from './AdminLayout';
 import AdminProfile from './AdminProfile';
@@ -24,16 +24,23 @@ const CREATE_ENABLED_SECTIONS = new Set([
   'users',
 ]);
 
-export default function AdminPage({ currentUser, onNavigate, onLogout, onStorefrontConfigUpdated }) {
+export default function AdminPage({
+  currentUser,
+  onNavigate,
+  onRequireLogin,
+  onSwitchAccount,
+  onLogout,
+  onStorefrontConfigUpdated,
+}) {
   const [activeSection, setActiveSection] = useState('categories');
   const [rawProfile, setRawProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [createTrigger, setCreateTrigger] = useState(0);
 
-  const isAdminUser = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const isAdmin = isAdminUser(currentUser);
 
   useEffect(() => {
-    if (!isAdminUser) return undefined;
+    if (!isAdmin) return undefined;
     let mounted = true;
     setLoadingProfile(true);
     storeService
@@ -52,7 +59,7 @@ export default function AdminPage({ currentUser, onNavigate, onLogout, onStorefr
     return () => {
       mounted = false;
     };
-  }, [isAdminUser]);
+  }, [isAdmin]);
 
   if (!currentUser) {
     return (
@@ -67,7 +74,7 @@ export default function AdminPage({ currentUser, onNavigate, onLogout, onStorefr
             <button
               type="button"
               className="btn-primary-espresso"
-              onClick={() => onNavigate('/login')}
+              onClick={() => (onRequireLogin ? onRequireLogin() : onNavigate('/login'))}
             >
               Go to Sign In
             </button>
@@ -77,7 +84,7 @@ export default function AdminPage({ currentUser, onNavigate, onLogout, onStorefr
     );
   }
 
-  if (!isAdminUser) {
+  if (!isAdmin) {
     return (
       <div className="page-view static-page-shell">
         <div className="container static-page-narrow">
@@ -86,17 +93,25 @@ export default function AdminPage({ currentUser, onNavigate, onLogout, onStorefr
             <h1 className="page-heading-serif">Admin Access Only</h1>
             <p className="auth-subtitle">
               Signed in as <strong>{currentUser.email}</strong> (role:{' '}
-              <code>{currentUser.role || 'customer'}</code>). To unlock the Admin Panel, promote
-              this user&apos;s role to <code>admin</code> in PostgreSQL.
+              <code>{currentUser.role || 'customer'}</code>). To unlock the Admin Panel, sign in
+              with an admin account or promote this user&apos;s role to <code>admin</code> in
+              PostgreSQL.
             </p>
             <div className="admin-guard-actions">
               <button
                 type="button"
                 className="btn-primary-espresso"
-                onClick={() => onNavigate('/account')}
+                onClick={() => (onSwitchAccount ? onSwitchAccount() : onLogout?.())}
               >
                 <LockIcon size={15} />
-                <span>Back to My Account</span>
+                <span>Sign In as Admin</span>
+              </button>
+              <button
+                type="button"
+                className="btn-outline-espresso"
+                onClick={() => onNavigate('/account')}
+              >
+                Back to My Account
               </button>
             </div>
           </div>

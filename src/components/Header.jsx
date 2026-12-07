@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { isAdminUser } from '../services/storeService';
 import {
   SearchIcon,
   UserIcon,
@@ -7,10 +8,19 @@ import {
   ChevronDownIcon,
   MenuIcon,
   CloseIcon,
+  PackageIcon,
+  LocationPinIcon,
+  LockIcon,
+  ShieldCheckIcon,
+  LogoutIcon,
+  WalletIcon,
+  CreditCardIcon,
+  TruckIcon,
 } from './Icons';
 
 export default function Header({
   config,
+  products = [],
   currentRoute,
   currentUser,
   wishlistCount,
@@ -23,6 +33,7 @@ export default function Header({
   onLogout,
 }) {
   const [openDropdown, setOpenDropdown] = useState(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [localQuery, setLocalQuery] = useState(searchQuery || '');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -39,14 +50,20 @@ export default function Header({
   }, [searchQuery]);
 
   useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [currentUser]);
+
+  useEffect(() => {
     const handleOutsideClick = (event) => {
       if (navRef.current && !navRef.current.contains(event.target)) {
         setOpenDropdown(null);
+        setAccountMenuOpen(false);
       }
     };
     const handleEsc = (event) => {
       if (event.key === 'Escape') {
         setOpenDropdown(null);
+        setAccountMenuOpen(false);
         setSearchOpen(false);
         setMobileMenuOpen(false);
       }
@@ -73,6 +90,7 @@ export default function Header({
 
   const handleRouteNav = (route) => {
     setOpenDropdown(null);
+    setAccountMenuOpen(false);
     setMobileMenuOpen(false);
     onNavigate(route);
   };
@@ -90,6 +108,18 @@ export default function Header({
     onSearchSubmit(localQuery);
     setSearchOpen(false);
   };
+
+  const searchSuggestions = useMemo(() => {
+    const q = localQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return (products || [])
+      .filter((p) =>
+        `${p.title} ${p.brandName || ''} ${p.subtitle} ${p.fabric} ${p.category} ${p.color} ${p.sku || ''}`
+          .toLowerCase()
+          .includes(q)
+      )
+      .slice(0, 5);
+  }, [localQuery, products]);
 
   return (
     <header className="site-header" ref={navRef}>
@@ -200,7 +230,7 @@ export default function Header({
             );
           })}
 
-          {currentUser?.role === 'admin' && (
+          {isAdminUser(currentUser) && (
             <>
               <span className="nav-divider" aria-hidden="true" />
               <button
@@ -220,41 +250,174 @@ export default function Header({
             className="icon-action-btn"
             aria-label="Search collection"
             aria-expanded={searchOpen}
-            onClick={() => setSearchOpen((prev) => !prev)}
+            onClick={() => {
+              setAccountMenuOpen(false);
+              setSearchOpen((prev) => !prev);
+            }}
           >
             <SearchIcon size={20} />
           </button>
 
-          <button
-            type="button"
-            className="icon-action-btn header-account-btn"
-            aria-label={currentUser ? `Account (${currentUser.name})` : 'Login'}
-            onClick={() => handleRouteNav(currentUser ? '/account' : '/login')}
-          >
-            <UserIcon size={20} />
-            {currentUser && <span className="header-account-dot" aria-hidden="true" />}
-          </button>
-
-          {currentUser ? (
+          <div className="header-account-wrap">
             <button
               type="button"
-              className="header-auth-pill-btn is-logout"
+              className="icon-action-btn header-account-btn"
+              aria-label={currentUser ? `Account (${currentUser.name})` : 'Login'}
+              aria-expanded={currentUser ? accountMenuOpen : undefined}
               onClick={() => {
-                setMobileMenuOpen(false);
-                onLogout?.();
+                if (!currentUser) {
+                  handleRouteNav('/login');
+                  return;
+                }
+                setAccountMenuOpen((prev) => !prev);
               }}
             >
-              Logout
+              <UserIcon size={20} />
+              {currentUser && <span className="header-account-dot" aria-hidden="true" />}
             </button>
-          ) : (
-            <button
-              type="button"
-              className="header-auth-pill-btn is-login"
-              onClick={() => handleRouteNav('/login')}
-            >
-              Login
-            </button>
-          )}
+
+            {currentUser && accountMenuOpen && (
+              <div className="header-account-menu" role="menu" aria-label="Your Account">
+                <div className="header-account-menu-head">
+                  <strong>Your Account</strong>
+                  <span>
+                    {currentUser.name} &bull; {currentUser.email}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/account')}
+                >
+                  <span className="header-account-item-icon">
+                    <UserIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">My Profile</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/account/orders')}
+                >
+                  <span className="header-account-item-icon">
+                    <PackageIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Orders</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/track-order')}
+                >
+                  <span className="header-account-item-icon">
+                    <TruckIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Track Order</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/account/addresses')}
+                >
+                  <span className="header-account-item-icon">
+                    <LocationPinIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Saved Addresses</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/account/upi')}
+                >
+                  <span className="header-account-item-icon">
+                    <WalletIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Saved UPI</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/account/cards')}
+                >
+                  <span className="header-account-item-icon">
+                    <CreditCardIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Saved Cards</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/wishlist')}
+                >
+                  <span className="header-account-item-icon">
+                    <HeartIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Wishlist</span>
+                  {wishlistCount > 0 && (
+                    <span className="header-account-item-badge">{wishlistCount}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/cart')}
+                >
+                  <span className="header-account-item-icon">
+                    <BagIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Shopping Bag</span>
+                  {bagCount > 0 && <span className="header-account-item-badge">{bagCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-menu-item"
+                  onClick={() => handleRouteNav('/account/security')}
+                >
+                  <span className="header-account-item-icon">
+                    <LockIcon size={16} />
+                  </span>
+                  <span className="header-account-item-label">Security &amp; Password</span>
+                </button>
+                {isAdminUser(currentUser) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="header-account-menu-item"
+                    onClick={() => handleRouteNav('/admin')}
+                  >
+                    <span className="header-account-item-icon">
+                      <ShieldCheckIcon size={16} />
+                    </span>
+                    <span className="header-account-item-label">Admin Panel</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-account-logout-btn"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    setMobileMenuOpen(false);
+                    onLogout?.();
+                  }}
+                >
+                  <span className="header-account-item-icon">
+                    <LogoutIcon size={16} />
+                  </span>
+                  <span>Logout</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -271,6 +434,7 @@ export default function Header({
             className="icon-action-btn"
             aria-label={`Shopping bag (${bagCount} items)`}
             onClick={() => {
+              setAccountMenuOpen(false);
               if (currentRoute === '/cart') {
                 handleRouteNav('/cart');
               } else {
@@ -316,6 +480,33 @@ export default function Header({
               <CloseIcon size={17} />
             </button>
           </form>
+          {searchSuggestions.length > 0 && (
+            <div className="container header-search-suggestions" role="listbox" aria-label="Product suggestions">
+              {searchSuggestions.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="option"
+                  className="header-search-suggestion-item"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setLocalQuery('');
+                    handleRouteNav(`/product/${item.id}`);
+                  }}
+                >
+                  <img src={item.image} alt={item.title} className="header-search-suggestion-thumb" />
+                  <span className="header-search-suggestion-meta">
+                    <strong>{item.title}</strong>
+                    <small>
+                      {item.brandName ? `${item.brandName} • ` : ''}
+                      {item.category} &bull; {item.fabric}
+                    </small>
+                  </span>
+                  <span className="header-search-suggestion-price">{item.formattedPrice}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -367,7 +558,7 @@ export default function Header({
             ))}
 
             <div className="mobile-drawer-utility">
-              {currentUser?.role === 'admin' && (
+              {isAdminUser(currentUser) && (
                 <button type="button" onClick={() => handleRouteNav('/admin')}>
                   Admin Panel
                 </button>
@@ -375,7 +566,22 @@ export default function Header({
               {currentUser ? (
                 <>
                   <button type="button" onClick={() => handleRouteNav('/account')}>
-                    My Account ({currentUser.name})
+                    My Profile ({currentUser.name})
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/account/orders')}>
+                    Orders
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/track-order')}>
+                    Track Order
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/account/addresses')}>
+                    Saved Addresses
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/account/upi')}>
+                    Saved UPI
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/account/cards')}>
+                    Saved Cards
                   </button>
                   <button
                     type="button"

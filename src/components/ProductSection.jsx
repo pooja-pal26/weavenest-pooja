@@ -78,16 +78,32 @@ export default function ProductSection({
                 </div>
 
                 <div className="product-meta">
-                  <h3 className="product-title">
-                    <button
-                      type="button"
-                      className="product-title-btn"
-                      onClick={() => onOpenProduct(product)}
-                    >
-                      {product.title}
-                    </button>
-                  </h3>
-                  <p className="product-price">{product.formattedPrice}</p>
+                  {product.brandName && (
+                    <span className="product-brand-kicker">{product.brandName}</span>
+                  )}
+                  <div className="product-title-row">
+                    <h3 className="product-title">
+                      <button
+                        type="button"
+                        className="product-title-btn"
+                        onClick={() => onOpenProduct(product)}
+                      >
+                        {product.title}
+                      </button>
+                    </h3>
+                    <span className="product-rating-pill" title={`${product.rating} out of 5`}>
+                      {product.rating.toFixed(1)} &#9733;
+                    </span>
+                  </div>
+                  <p className="product-price-row">
+                    <span className="product-price">{product.formattedPrice}</span>
+                    {product.discountPercent > 0 && product.formattedMrpPrice && (
+                      <>
+                        <span className="product-mrp-strike">{product.formattedMrpPrice}</span>
+                        <span className="product-discount-pct">{product.discountPercent}% off</span>
+                      </>
+                    )}
+                  </p>
                 </div>
               </article>
             );

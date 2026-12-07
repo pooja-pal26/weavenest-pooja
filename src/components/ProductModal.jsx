@@ -20,6 +20,7 @@ export function ProductDetailContent({
   onBuyNow,
   onSelectProduct,
   onOpenFullPage,
+  onSelectBrand,
   isModal = false,
 }) {
   const gallery = product.gallery?.length ? product.gallery : [product.image];
@@ -29,6 +30,8 @@ export function ProductDetailContent({
   const [pincode, setPincode] = useState('');
   const [pincodeResult, setPincodeResult] = useState(null);
   const [giftNote, setGiftNote] = useState('');
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
 
   useEffect(() => {
     const nextGallery = product.gallery?.length ? product.gallery : [product.image];
@@ -37,6 +40,20 @@ export function ProductDetailContent({
     setActiveTab('Description');
     setPincodeResult(null);
     setGiftNote('');
+
+    let mounted = true;
+    setReviewsLoading(true);
+    storeService
+      .fetchProductReviews(product.id)
+      .then((list) => {
+        if (mounted) setReviews(Array.isArray(list) ? list : []);
+      })
+      .finally(() => {
+        if (mounted) setReviewsLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, [product]);
 
   const isWishlisted = wishlistIds.includes(product.id);
@@ -105,19 +122,51 @@ export function ProductDetailContent({
             )}
           </div>
 
+          {product.brandName && (
+            <div className="pdp-brand-row">
+              {onSelectBrand ? (
+                <button
+                  type="button"
+                  className="pdp-brand-link"
+                  onClick={() => onSelectBrand(product.brandName)}
+                >
+                  Brand: <strong>{product.brandName}</strong>
+                </button>
+              ) : (
+                <span className="pdp-brand-kicker">
+                  Brand: <strong>{product.brandName}</strong>
+                </span>
+              )}
+            </div>
+          )}
+
           <h2 className="pdp-title">{product.title}</h2>
 
           <div className="pdp-price-rating-row">
-            <span className="pdp-price">
-              &#8377;{effectiveTotalPrice.toLocaleString('en-IN')}
-            </span>
+            <div className="pdp-price-stack">
+              <span className="pdp-price">
+                &#8377;{effectiveTotalPrice.toLocaleString('en-IN')}
+              </span>
+              {product.discountPercent > 0 && product.formattedMrpPrice && (
+                <>
+                  <span className="pdp-mrp-strike">{product.formattedMrpPrice}</span>
+                  <span className="pdp-discount-tag">{product.discountPercent}% off</span>
+                </>
+              )}
+            </div>
             <div className="pdp-rating-group" aria-label={`Rated ${product.rating} out of 5`}>
               <div className="pdp-stars">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <StarIcon key={n} size={13} filled />
                 ))}
               </div>
-              <span className="pdp-review-count">({product.reviewCount} reviews)</span>
+              <button
+                type="button"
+                className="pdp-review-count-btn"
+                onClick={() => setActiveTab('Reviews')}
+              >
+                ({reviews.length > 0 ? reviews.length : product.reviewCount} reviews)
+              </button>
             </div>
           </div>
 
@@ -167,6 +216,9 @@ export function ProductDetailContent({
             <span className="qty-fixed-badge">
               {isOutOfStock ? 'Out of stock' : 'Qty: 1'}
             </span>
+            {!isOutOfStock && rawStock !== undefined && Number(rawStock) <= 5 && (
+              <span className="pdp-stock-urgency">Hurry, only {rawStock} left!</span>
+            )}
           </div>
 
           {/* Primary Actions */}
@@ -247,7 +299,7 @@ export function ProductDetailContent({
       {/* Tabs */}
       <div className="pdp-tabs-section">
         <div className="pdp-tab-headers" role="tablist">
-          {['Description', 'Details', 'Shipping & Returns'].map((tab) => (
+          {['Description', 'Details', 'Reviews', 'Shipping & Returns'].map((tab) => (
             <button
               key={tab}
               type="button"
@@ -256,7 +308,9 @@ export function ProductDetailContent({
               className={`pdp-tab-btn ${activeTab === tab ? 'is-active' : ''}`}
               onClick={() => setActiveTab(tab)}
             >
-              {tab}
+              {tab === 'Reviews'
+                ? `Reviews (${reviews.length > 0 ? reviews.length : product.reviewCount})`
+                : tab}
             </button>
           ))}
         </div>
@@ -265,6 +319,22 @@ export function ProductDetailContent({
           {activeTab === 'Description' && <p>{product.description}</p>}
           {activeTab === 'Details' && (
             <dl className="quickview-specs">
+              {product.brandName && (
+                <div>
+                  <dt>Brand</dt>
+                  <dd>{product.brandName}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Category</dt>
+                <dd>{product.category}</dd>
+              </div>
+              {product.color && (
+                <div>
+                  <dt>Colour</dt>
+                  <dd>{product.color}</dd>
+                </div>
+              )}
               <div>
                 <dt>Fabric</dt>
                 <dd>{product.fabric}</dd>
@@ -281,7 +351,50 @@ export function ProductDetailContent({
                 <dt>Care</dt>
                 <dd>{product.care}</dd>
               </div>
+              {product.sku && (
+                <div>
+                  <dt>SKU</dt>
+                  <dd>{product.sku}</dd>
+                </div>
+              )}
             </dl>
+          )}
+          {activeTab === 'Reviews' && (
+            <div className="pdp-reviews-panel">
+              {reviewsLoading ? (
+                <p>Loading customer reviews...</p>
+              ) : reviews.length === 0 ? (
+                <p>
+                  Rated <strong>{product.rating} / 5</strong> across {product.reviewCount} verified
+                  customers. Be the first to review this piece after delivery from{' '}
+                  <strong>My Orders</strong>.
+                </p>
+              ) : (
+                <div className="pdp-reviews-list">
+                  {reviews.map((rev) => (
+                    <article key={rev.id} className="pdp-review-card">
+                      <div className="pdp-review-card-head">
+                        <span className="product-rating-pill">
+                          {rev.rating} &#9733;
+                        </span>
+                        {rev.title && <strong>{rev.title}</strong>}
+                      </div>
+                      {rev.comment && <p className="pdp-review-body">{rev.comment}</p>}
+                      <span className="pdp-review-author">
+                        {rev.author}
+                        {rev.createdAt
+                          ? ` • ${new Date(rev.createdAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}`
+                          : ''}
+                      </span>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
           {activeTab === 'Shipping & Returns' && (
             <p>
@@ -319,6 +432,9 @@ export function ProductDetailContent({
                   </button>
                 </div>
                 <div className="product-meta">
+                  {item.brandName && (
+                    <span className="product-brand-kicker">{item.brandName}</span>
+                  )}
                   <h4 className="product-title">
                     <button
                       type="button"

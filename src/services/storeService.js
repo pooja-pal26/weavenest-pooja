@@ -98,6 +98,9 @@ function normalizeSiteConfig(item) {
 function normalizeProduct(bp) {
   if (!bp) return null;
   const priceNum = toPriceNumber(bp.discount_price ?? bp.price ?? bp.base_price);
+  const mrpNum = toPriceNumber(bp.price ?? bp.base_price ?? priceNum);
+  const hasDiscount = mrpNum > priceNum && priceNum > 0;
+  const discountPercent = hasDiscount ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
   const sortedImages = Array.isArray(bp.images)
     ? [...bp.images].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
     : [];
@@ -118,11 +121,18 @@ function normalizeProduct(bp) {
     description: bp.description || '',
     price: priceNum,
     formattedPrice: formatInr(priceNum),
+    mrpPrice: mrpNum,
+    formattedMrpPrice: hasDiscount ? formatInr(mrpNum) : '',
+    discountPercent,
     stockQuantity: Number(bp.stock_quantity ?? 99),
     rating: Number(bp.rating) || 4.8,
     reviewCount: Number(bp.review_count) || 24,
     badge: bp.badge || (bp.stock_quantity > 0 ? 'In Stock' : 'Sold Out'),
     productType: bp.product_type || defaultProductType,
+    brandId: bp.brand_id ? String(bp.brand_id) : (bp.brand?.brand_id ? String(bp.brand.brand_id) : ''),
+    brandName: bp.brand?.brand_name || '',
+    brandLogo: bp.brand?.logo_url ? resolveMediaUrl(bp.brand.logo_url) : '',
+    sku: bp.sku || '',
     category: categoryName,
     collectionGroup: bp.collection_group || categoryName,
     fabric: bp.fabric || 'Silk',
@@ -148,6 +158,8 @@ const STORAGE_KEYS = {
   ORDERS: 'weavenest_orders_v1',
   NEWSLETTER: 'weavenest_newsletter_v1',
   USER: 'weavenest_user_v1',
+  SAVED_UPIS: 'weavenest_saved_upi_v1',
+  SAVED_CARDS: 'weavenest_saved_cards_v1',
 };
 
 export const EMPTY_CART_SUMMARY = {
@@ -299,16 +311,21 @@ function persistAuthSession(res, fallback = {}) {
   return user;
 }
 
+export function isAdminUser(user) {
+  return String(user?.role || '').trim().toLowerCase() === 'admin';
+}
+
 function normalizeUser(rawUser, existing = {}) {
   if (!rawUser) return null;
   const email = rawUser.email || existing.email || '';
+  const role = String(rawUser.role || existing.role || 'customer').trim().toLowerCase();
   return {
     id: rawUser.user_id || rawUser.id || existing.id,
     user_id: rawUser.user_id || rawUser.id || existing.user_id,
     name: rawUser.full_name || rawUser.name || existing.name || (email ? email.split('@')[0] : 'Customer'),
     email,
     phone: rawUser.phone ?? existing.phone ?? '',
-    role: rawUser.role || existing.role || 'customer',
+    role,
     isEmailVerified: Boolean(
       rawUser.is_email_verified ?? rawUser.isEmailVerified ?? existing.isEmailVerified ?? false
     ),
@@ -329,8 +346,12 @@ export const storeService = {
   },
 
   getUser() {
-    const user = safeRead(STORAGE_KEYS.USER, null);
-    if (!user) return null;
+    const rawUser = safeRead(STORAGE_KEYS.USER, null);
+    if (!rawUser) return null;
+    const user = {
+      ...rawUser,
+      role: String(rawUser.role || 'customer').trim().toLowerCase(),
+    };
     try {
       const token =
         window.localStorage.getItem('weavenest_token_v1') ||
@@ -730,6 +751,49 @@ export const storeService = {
     return res?.data || null;
   },
 
+  async updateOrderTracking(id, payload) {
+    const res = await apiRequest(`/orders/${id}/tracking`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res?.data || null;
+  },
+
+  async trackOrder(orderNumber) {
+    const clean = String(orderNumber || '').trim();
+    if (!clean) {
+      throw new Error('Order number is required.');
+    }
+    const res = await apiRequest(`/orders/track/${encodeURIComponent(clean)}`);
+    if (res && res.success && res.data) {
+      const o = res.data;
+      return {
+        orderId: o.order_id,
+        orderNumber: o.order_number,
+        status: o.order_status || 'pending',
+        paymentStatus: o.payment_status || 'pending',
+        paymentMethod: o.payment_method || 'COD',
+        total: Number(o.total_amount || 0),
+        shippingAddress: o.shipping_address || '',
+        courierPartner: o.courier_partner || 'WeaveNest Express',
+        trackingNumber: o.tracking_number || '',
+        currentLocation: o.current_location || '',
+        estimatedDelivery: o.estimated_delivery || '',
+        trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
+        createdAt: o.created_at || o.createdAt,
+        updatedAt: o.updated_at || o.updatedAt || o.created_at,
+        items: (o.items || []).map((i) => ({
+          id: String(i.product_id),
+          title: i.product?.product_name || `Product #${i.product_id}`,
+          qty: i.quantity,
+          price: Number(i.unit_price || 0),
+          image: resolveMediaUrl(i.product?.images?.[0]?.image_url || ''),
+        })),
+      };
+    }
+    throw new Error(res?.message || 'Order not found.');
+  },
+
   async updateOrderPaymentStatus(id, payment_status) {
     const res = await apiRequest(`/orders/${id}/payment-status`, {
       method: 'PATCH',
@@ -1093,16 +1157,24 @@ export const storeService = {
       if (res && res.success && Array.isArray(res.data)) {
         const mapped = res.data.map((o) => ({
           id: o.order_number || `WN-${o.order_id}`,
+          orderId: o.order_id,
           createdAt: o.created_at || o.createdAt,
+          updatedAt: o.updated_at || o.updatedAt || o.created_at || o.createdAt,
           status: o.order_status || 'Confirmed',
+          paymentStatus: o.payment_status || 'pending',
+          subtotal: Number(o.subtotal || o.total_amount || 0),
+          discount: Number(o.discount_amount || 0),
           total: Number(o.total_amount || 0),
           paymentMethod: o.payment_method || 'cod',
           shipping: Number(o.shipping_charge || 0),
+          shippingAddress: o.shipping_address || '',
+          billingAddress: o.billing_address || '',
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),
             title: i.product?.product_name || `Product #${i.product_id}`,
             qty: i.quantity,
             price: Number(i.unit_price || 0),
+            image: resolveMediaUrl(i.product?.images?.[0]?.image_url || ''),
           })),
         }));
         safeWrite(STORAGE_KEYS.ORDERS, mapped);
@@ -1141,13 +1213,17 @@ export const storeService = {
       throw new Error('Shipping address is required.');
     }
 
+    const resolvedAddressId =
+      address?.address_id ||
+      (/^[1-9]\d*$/.test(String(address?.id || '')) ? Number(address.id) : null);
+
     const res = await apiRequest('/orders', {
       method: 'POST',
       body: JSON.stringify({
         user_id: parseInt(userId, 10),
         items: backendItems,
         shipping_address: shippingStr,
-        shipping_address_id: address?.address_id || address?.id || null,
+        shipping_address_id: resolvedAddressId,
         shipping_latitude:
           address?.latitude !== undefined && address?.latitude !== null
             ? Number(address.latitude)
@@ -1385,5 +1461,322 @@ export const storeService = {
       valid: true,
       message: `Estimated delivery to ${clean} in 3–5 business days. Free shipping over ₹1,999.`,
     };
+  },
+
+  getSavedUpis(userId) {
+    const key = userId ? `${STORAGE_KEYS.SAVED_UPIS}_${userId}` : STORAGE_KEYS.SAVED_UPIS;
+    const list = safeRead(key, []);
+    return Array.isArray(list) ? list : [];
+  },
+
+  async fetchAccountOverview() {
+    if (!this.hasAuthToken()) return null;
+    try {
+      const res = await apiRequest('/account/overview');
+      if (res && res.success && res.data) {
+        return res.data;
+      }
+    } catch (err) {
+      console.warn('[Account Overview API Notice]:', err.message);
+    }
+    return null;
+  },
+
+  async fetchAccountOrders({ status, time, q } = {}) {
+    if (!this.hasAuthToken()) return this.getOrders();
+    try {
+      const params = new URLSearchParams();
+      if (status) params.set('status', status);
+      if (time) params.set('time', time);
+      if (q) params.set('q', q);
+      const query = params.toString();
+      const res = await apiRequest(`/account/orders${query ? `?${query}` : ''}`);
+      if (res && res.success && Array.isArray(res.data)) {
+        const mapped = res.data.map((o) => ({
+          id: o.order_number || `WN-${o.order_id}`,
+          orderId: o.order_id,
+          createdAt: o.created_at || o.createdAt,
+          updatedAt: o.updated_at || o.updatedAt || o.created_at || o.createdAt,
+          status: o.order_status || 'Confirmed',
+          paymentStatus: o.payment_status || 'pending',
+          subtotal: Number(o.subtotal || o.total_amount || 0),
+          discount: Number(o.discount_amount || 0),
+          total: Number(o.total_amount || 0),
+          paymentMethod: o.payment_method || 'cod',
+          shipping: Number(o.shipping_charge || 0),
+          shippingAddress: o.shipping_address || '',
+          billingAddress: o.billing_address || '',
+          items: (o.items || []).map((i) => ({
+            id: String(i.product_id),
+            title: i.product?.product_name || `Product #${i.product_id}`,
+            qty: i.quantity,
+            price: Number(i.unit_price || 0),
+            image: resolveMediaUrl(i.product?.images?.[0]?.image_url || ''),
+          })),
+        }));
+        safeWrite(STORAGE_KEYS.ORDERS, mapped);
+        return mapped;
+      }
+    } catch (err) {
+      console.warn('[Account Orders API Notice]:', err.message);
+    }
+    return this.getOrders();
+  },
+
+  async fetchSavedUpis(userId) {
+    if (!this.hasAuthToken()) return this.getSavedUpis(userId);
+    try {
+      const res = await apiRequest('/account/upi');
+      if (res && res.success && Array.isArray(res.data)) {
+        const key = userId ? `${STORAGE_KEYS.SAVED_UPIS}_${userId}` : STORAGE_KEYS.SAVED_UPIS;
+        safeWrite(key, res.data);
+        console.log(`[Saved UPI API]: Synced ${res.data.length} UPI ID(s) from PostgreSQL.`);
+        return res.data;
+      }
+    } catch (err) {
+      console.warn('[Saved UPI API Notice]:', err.message);
+    }
+    return this.getSavedUpis(userId);
+  },
+
+  async addSavedUpiBackend(userId, { upiId, provider }) {
+    const cleanUpi = String(upiId || '').trim().toLowerCase();
+    if (!/^[a-z0-9._-]{2,}@[a-z0-9]{2,}$/i.test(cleanUpi)) {
+      throw new Error('Please enter a valid UPI ID (for example, name@oksbi or 9876543210@ybl).');
+    }
+    if (!this.hasAuthToken()) {
+      return this.addSavedUpi(userId, { upiId: cleanUpi, provider });
+    }
+    const res = await apiRequest('/account/upi', {
+      method: 'POST',
+      body: JSON.stringify({
+        upi_id: cleanUpi,
+        provider: provider ? String(provider).trim() : undefined,
+      }),
+    });
+    if (res && res.success) {
+      return this.fetchSavedUpis(userId);
+    }
+    throw new Error(res?.message || 'Could not save UPI ID.');
+  },
+
+  async deleteSavedUpiBackend(userId, id) {
+    if (!this.hasAuthToken()) {
+      return this.deleteSavedUpi(userId, id);
+    }
+    const res = await apiRequest(`/account/upi/${id}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) {
+      return this.fetchSavedUpis(userId);
+    }
+    throw new Error(res?.message || 'Could not remove saved UPI ID.');
+  },
+
+  addSavedUpi(userId, { upiId, provider }) {
+    const cleanUpi = String(upiId || '').trim().toLowerCase();
+    if (!/^[a-z0-9._-]{2,}@[a-z0-9]{2,}$/i.test(cleanUpi)) {
+      throw new Error('Please enter a valid UPI ID (for example, name@oksbi or 9876543210@ybl).');
+    }
+    const existing = this.getSavedUpis(userId);
+    if (existing.some((item) => item.upiId.toLowerCase() === cleanUpi)) {
+      throw new Error('This UPI ID is already saved.');
+    }
+    const handle = cleanUpi.split('@')[1] || '';
+    const detectedProvider =
+      provider ||
+      (handle.startsWith('ok')
+        ? 'Google Pay UPI'
+        : ['ybl', 'ibl', 'axl'].includes(handle)
+        ? 'PhonePe UPI'
+        : handle.startsWith('pt') || handle === 'paytm'
+        ? 'Paytm UPI'
+        : 'BHIM / Bank UPI');
+
+    const next = [
+      {
+        id: `upi-${Date.now()}`,
+        upiId: cleanUpi,
+        provider: detectedProvider,
+        createdAt: new Date().toISOString(),
+      },
+      ...existing,
+    ];
+    const key = userId ? `${STORAGE_KEYS.SAVED_UPIS}_${userId}` : STORAGE_KEYS.SAVED_UPIS;
+    safeWrite(key, next);
+    return next;
+  },
+
+  deleteSavedUpi(userId, id) {
+    const next = this.getSavedUpis(userId).filter((item) => String(item.id) !== String(id));
+    const key = userId ? `${STORAGE_KEYS.SAVED_UPIS}_${userId}` : STORAGE_KEYS.SAVED_UPIS;
+    safeWrite(key, next);
+    return next;
+  },
+
+  getSavedCards(userId) {
+    const key = userId ? `${STORAGE_KEYS.SAVED_CARDS}_${userId}` : STORAGE_KEYS.SAVED_CARDS;
+    const list = safeRead(key, []);
+    return Array.isArray(list) ? list : [];
+  },
+
+  async fetchSavedCards(userId) {
+    if (!this.hasAuthToken()) return this.getSavedCards(userId);
+    try {
+      const res = await apiRequest('/account/cards');
+      if (res && res.success && Array.isArray(res.data)) {
+        const key = userId ? `${STORAGE_KEYS.SAVED_CARDS}_${userId}` : STORAGE_KEYS.SAVED_CARDS;
+        safeWrite(key, res.data);
+        console.log(`[Saved Cards API]: Synced ${res.data.length} card(s) from PostgreSQL.`);
+        return res.data;
+      }
+    } catch (err) {
+      console.warn('[Saved Cards API Notice]:', err.message);
+    }
+    return this.getSavedCards(userId);
+  },
+
+  async addSavedCardBackend(userId, { cardNumber, holderName, expiry, bankName }) {
+    const digits = String(cardNumber || '').replace(/\D/g, '');
+    if (digits.length < 12 || digits.length > 19) {
+      throw new Error('Please enter a valid 12 to 19 digit card number.');
+    }
+    const cleanHolder = String(holderName || '').trim();
+    if (!cleanHolder) {
+      throw new Error('Cardholder name is required.');
+    }
+    const cleanExpiry = String(expiry || '').trim();
+    if (!/^(0[1-9]|1[0-2])\/(\d{2})$/.test(cleanExpiry)) {
+      throw new Error('Please enter expiry in MM/YY format.');
+    }
+    if (!this.hasAuthToken()) {
+      return this.addSavedCard(userId, { cardNumber: digits, holderName: cleanHolder, expiry: cleanExpiry, bankName });
+    }
+    const res = await apiRequest('/account/cards', {
+      method: 'POST',
+      body: JSON.stringify({
+        card_number: digits,
+        holder_name: cleanHolder,
+        expiry: cleanExpiry,
+        bank_name: String(bankName || '').trim() || undefined,
+      }),
+    });
+    if (res && res.success) {
+      return this.fetchSavedCards(userId);
+    }
+    throw new Error(res?.message || 'Could not save card.');
+  },
+
+  async deleteSavedCardBackend(userId, id) {
+    if (!this.hasAuthToken()) {
+      return this.deleteSavedCard(userId, id);
+    }
+    const res = await apiRequest(`/account/cards/${id}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) {
+      return this.fetchSavedCards(userId);
+    }
+    throw new Error(res?.message || 'Could not remove saved card.');
+  },
+
+  addSavedCard(userId, { cardNumber, holderName, expiry, bankName }) {
+    const digits = String(cardNumber || '').replace(/\D/g, '');
+    if (digits.length < 12 || digits.length > 19) {
+      throw new Error('Please enter a valid 12 to 19 digit card number.');
+    }
+    const cleanHolder = String(holderName || '').trim();
+    if (!cleanHolder) {
+      throw new Error('Cardholder name is required.');
+    }
+    const cleanExpiry = String(expiry || '').trim();
+    if (!/^(0[1-9]|1[0-2])\/(\d{2})$/.test(cleanExpiry)) {
+      throw new Error('Please enter expiry in MM/YY format.');
+    }
+
+    const last4 = digits.slice(-4);
+    const network = digits.startsWith('4')
+      ? 'Visa'
+      : /^(5[1-5]|2[2-7])/.test(digits)
+      ? 'Mastercard'
+      : /^(60|65|81|82|508)/.test(digits)
+      ? 'RuPay'
+      : 'Card';
+
+    const existing = this.getSavedCards(userId);
+    const next = [
+      {
+        id: `card-${Date.now()}`,
+        last4,
+        maskedNumber: `•••• •••• •••• ${last4}`,
+        network,
+        bankName: String(bankName || '').trim() || `${network} Card`,
+        holderName: cleanHolder,
+        expiry: cleanExpiry,
+        createdAt: new Date().toISOString(),
+      },
+      ...existing,
+    ];
+    const key = userId ? `${STORAGE_KEYS.SAVED_CARDS}_${userId}` : STORAGE_KEYS.SAVED_CARDS;
+    safeWrite(key, next);
+    return next;
+  },
+
+  deleteSavedCard(userId, id) {
+    const next = this.getSavedCards(userId).filter((item) => String(item.id) !== String(id));
+    const key = userId ? `${STORAGE_KEYS.SAVED_CARDS}_${userId}` : STORAGE_KEYS.SAVED_CARDS;
+    safeWrite(key, next);
+    return next;
+  },
+
+  async fetchProductReviews(productId) {
+    if (!productId) return [];
+    try {
+      const res = await apiRequest(`/reviews?product_id=${encodeURIComponent(productId)}&is_approved=true`);
+      if (res && res.success && Array.isArray(res.data)) {
+        return res.data.map((r) => ({
+          id: String(r.review_id),
+          rating: Number(r.rating || 5),
+          title: r.review_title || '',
+          comment: r.review_comment || '',
+          author: r.user?.full_name || 'Verified Buyer',
+          createdAt: r.created_at || r.createdAt,
+        }));
+      }
+    } catch (err) {
+      console.warn('[Reviews API Notice]:', err.message);
+    }
+    return [];
+  },
+
+  async cancelAccountOrder(orderNumber) {
+    if (!orderNumber) throw new Error('Order number is required.');
+    const res = await apiRequest(`/account/orders/${encodeURIComponent(orderNumber)}/cancel`, {
+      method: 'PATCH',
+    });
+    if (res && res.success) {
+      return res.data;
+    }
+    throw new Error(res?.message || 'Could not cancel order.');
+  },
+
+  async submitProductReview({ userId, productId, rating, title, comment }) {
+    if (!userId || !productId) {
+      throw new Error('Sign in and a valid product are required to submit a review.');
+    }
+    const res = await apiRequest('/reviews', {
+      method: 'POST',
+      body: JSON.stringify({
+        user_id: parseInt(userId, 10),
+        product_id: parseInt(productId, 10),
+        rating: Number(rating),
+        review_title: String(title || '').trim() || null,
+        review_comment: String(comment || '').trim() || null,
+      }),
+    });
+    if (res && res.success) {
+      return res.data;
+    }
+    throw new Error(res?.message || 'Could not submit review.');
   },
 };

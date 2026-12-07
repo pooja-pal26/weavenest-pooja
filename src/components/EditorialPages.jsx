@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BRAND_ASSETS, BLOG_POSTS, FAQ_ITEMS } from '../data/catalog';
-import { storeService } from '../services/storeService';
+import { isAdminUser, storeService } from '../services/storeService';
 import {
   ArrowRightIcon,
   SparkleIcon,
@@ -406,7 +406,7 @@ export function CareAndLegalPage({
             </div>
             {currentUser ? (
               <div className="account-header-actions">
-                {currentUser.role === 'admin' && (
+                {isAdminUser(currentUser) && (
                   <button
                     type="button"
                     className="btn-primary-espresso"

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { storeService } from '../../services/storeService';
+import { isAdminUser, storeService } from '../../services/storeService';
 import AdminDataTable from './AdminDataTable';
 import { EditIcon, TrashIcon } from '../Icons';
 
@@ -144,7 +144,7 @@ export default function AdminUsers({ currentUser, createTrigger = 0 }) {
       label: 'Role',
       sortable: true,
       render: (row) => (
-        <span className={`admin-role-badge ${row.role === 'admin' ? 'is-admin' : ''}`}>
+        <span className={`admin-role-badge ${isAdminUser(row) ? 'is-admin' : ''}`}>
           {row.role}
         </span>
       ),

@@ -13,8 +13,12 @@ const INITIAL_FORM = {
   price: '',
   discount_price: '',
   stock_quantity: 1,
+  collection_group: '',
   fabric: '',
   color: '',
+  weave: '',
+  length: '',
+  care: '',
   image_url: '',
   description: '',
   is_featured: false,
@@ -81,8 +85,12 @@ export default function AdminProducts({ createTrigger = 0 }) {
       price: row.price ?? '',
       discount_price: row.discount_price ?? '',
       stock_quantity: row.stock_quantity ?? 1,
+      collection_group: row.collection_group || '',
       fabric: row.fabric || '',
       color: row.color || '',
+      weave: row.weave || '',
+      length: row.length || '',
+      care: row.care || '',
       image_url: primaryImg,
       description: row.description || '',
       is_featured: Boolean(row.is_featured),
@@ -128,13 +136,33 @@ export default function AdminProducts({ createTrigger = 0 }) {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
-    if (!form.product_name.trim() || !form.category_id || !form.sku.trim() || form.price === '') {
-      setError('Product Name, Category, SKU, and Price are required.');
+    if (
+      !form.product_name.trim() ||
+      !form.category_id ||
+      !form.sku.trim() ||
+      form.price === '' ||
+      !form.fabric.trim() ||
+      !form.color.trim() ||
+      !form.weave.trim() ||
+      !form.length.trim() ||
+      !form.care.trim() ||
+      !form.description.trim()
+    ) {
+      setError(
+        'Product Name, Category, SKU, Price, Fabric, Color, Weave, Length, Care Instructions, and Description are required.'
+      );
+      return;
+    }
+    if (form.is_active && !form.image_url.trim()) {
+      setError('Active products must include a primary product image URL.');
       return;
     }
     setSaving(true);
     setError('');
     try {
+      const selectedCategory = categories.find(
+        (cat) => String(cat.category_id) === String(form.category_id)
+      );
       const payload = {
         product_name: form.product_name.trim(),
         subtitle: form.subtitle.trim() || null,
@@ -147,10 +175,15 @@ export default function AdminProducts({ createTrigger = 0 }) {
             ? Number(form.discount_price)
             : null,
         stock_quantity: Math.max(0, parseInt(form.stock_quantity, 10) || 0),
-        fabric: form.fabric.trim() || null,
-        color: form.color.trim() || null,
+        collection_group:
+          form.collection_group.trim() || selectedCategory?.category_name || null,
+        fabric: form.fabric.trim(),
+        color: form.color.trim(),
+        weave: form.weave.trim(),
+        length: form.length.trim(),
+        care: form.care.trim(),
         image_url: form.image_url.trim() || null,
-        description: form.description.trim() || null,
+        description: form.description.trim(),
         is_featured: Boolean(form.is_featured),
         is_active: Boolean(form.is_active),
       };
@@ -180,7 +213,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
         <div>
           <strong>{row.product_name}</strong>
           <div className="admin-cell-sub">
-            {row.category?.category_name || 'Category'} • SKU: {row.sku}
+            {row.brand?.brand_name || 'No Brand'} • {row.category?.category_name || 'Category'} • SKU: {row.sku}
           </div>
         </div>
       ),
@@ -318,7 +351,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
                 value={form.brand_id}
                 onChange={(e) => setForm((p) => ({ ...p, brand_id: e.target.value }))}
               >
-                <option value="">None</option>
+                <option value="">Select Brand (Optional)</option>
                 {brands.map((b) => (
                   <option key={b.brand_id} value={b.brand_id}>
                     {b.brand_name}
@@ -372,7 +405,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
             </div>
 
             <div className="auth-field">
-              <label htmlFor="prod-fabric">Fabric</label>
+              <label htmlFor="prod-fabric">Fabric *</label>
               <input
                 id="prod-fabric"
                 type="text"
@@ -383,7 +416,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
             </div>
 
             <div className="auth-field">
-              <label htmlFor="prod-color">Color</label>
+              <label htmlFor="prod-color">Color *</label>
               <input
                 id="prod-color"
                 type="text"
@@ -394,7 +427,29 @@ export default function AdminProducts({ createTrigger = 0 }) {
             </div>
 
             <div className="auth-field">
-              <label htmlFor="prod-pic">Product Pic (Upload or URL)</label>
+              <label htmlFor="prod-weave">Weave *</label>
+              <input
+                id="prod-weave"
+                type="text"
+                placeholder="Kadwa Zari Brocade & Temple Border"
+                value={form.weave}
+                onChange={(e) => setForm((p) => ({ ...p, weave: e.target.value }))}
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="prod-length">Length *</label>
+              <input
+                id="prod-length"
+                type="text"
+                placeholder="5.5m Saree + 0.85m Blouse Piece"
+                value={form.length}
+                onChange={(e) => setForm((p) => ({ ...p, length: e.target.value }))}
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="prod-pic">Product Pic (Upload or URL){form.is_active ? ' *' : ''}</label>
               <div className="admin-upload-row">
                 <input
                   id="prod-pic"
@@ -411,6 +466,17 @@ export default function AdminProducts({ createTrigger = 0 }) {
             </div>
 
             <div className="auth-field admin-field-full">
+              <label htmlFor="prod-care">Care Instructions *</label>
+              <input
+                id="prod-care"
+                type="text"
+                placeholder="Dry clean only. Store wrapped in muslin away from direct sunlight."
+                value={form.care}
+                onChange={(e) => setForm((p) => ({ ...p, care: e.target.value }))}
+              />
+            </div>
+
+            <div className="auth-field admin-field-full">
               <label htmlFor="prod-sub">Subtitle</label>
               <input
                 id="prod-sub"
@@ -422,7 +488,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
             </div>
 
             <div className="auth-field admin-field-full">
-              <label htmlFor="prod-desc">Description</label>
+              <label htmlFor="prod-desc">Description *</label>
               <input
                 id="prod-desc"
                 type="text"
@@ -466,7 +532,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
         <AdminDataTable
           columns={columns}
           rows={products}
-          searchFields={['product_id', 'product_name', 'sku', 'fabric', 'color']}
+          searchFields={['product_id', 'product_name', 'sku', 'brand.brand_name', 'category.category_name', 'fabric', 'color']}
           emptyText="No data available in table"
         />
       )}

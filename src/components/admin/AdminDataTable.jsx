@@ -11,12 +11,17 @@ export default function AdminDataTable({
   const [sortConfig, setSortConfig] = useState({ key: null, dir: 'asc' });
   const [currentPage, setCurrentPage] = useState(1);
 
+const getNestedValue = (obj, path) =>
+  String(path)
+    .split('.')
+    .reduce((acc, part) => (acc !== undefined && acc !== null ? acc[part] : undefined), obj);
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((row) =>
       searchFields.some((field) => {
-        const val = row?.[field];
+        const val = getNestedValue(row, field);
         return val !== undefined && val !== null && String(val).toLowerCase().includes(q);
       })
     );
@@ -25,8 +30,8 @@ export default function AdminDataTable({
   const sortedRows = useMemo(() => {
     if (!sortConfig.key) return filteredRows;
     return [...filteredRows].sort((a, b) => {
-      const valA = a?.[sortConfig.key];
-      const valB = b?.[sortConfig.key];
+      const valA = getNestedValue(a, sortConfig.key);
+      const valB = getNestedValue(b, sortConfig.key);
       const numA = Number(valA);
       const numB = Number(valB);
       let cmp = 0;

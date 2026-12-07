@@ -37,10 +37,14 @@ export function CollectionPage({
   const [selectedFabrics, setSelectedFabrics] = useState(
     collectionConfig?.fabric ? [collectionConfig.fabric] : []
   );
+  const [selectedBrands, setSelectedBrands] = useState(
+    collectionConfig?.brand ? [collectionConfig.brand] : []
+  );
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedOccasion, setSelectedOccasion] = useState(
     collectionConfig?.occasion || ''
   );
+  const [selectedMinRating, setSelectedMinRating] = useState(0);
   const [sortBy, setSortBy] = useState('featured');
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -48,11 +52,25 @@ export function CollectionPage({
   useEffect(() => {
     setSelectedCategory(collectionConfig?.category || 'All');
     setSelectedFabrics(collectionConfig?.fabric ? [collectionConfig.fabric] : []);
+    setSelectedBrands(collectionConfig?.brand ? [collectionConfig.brand] : []);
     setSelectedOccasion(collectionConfig?.occasion || '');
     setSelectedPrice('all');
     setSelectedColor('');
+    setSelectedMinRating(0);
     setCurrentPage(1);
   }, [collectionConfig]);
+
+  const brandCounts = useMemo(() => {
+    const counts = new Map();
+    products.forEach((p) => {
+      if (p.brandName) {
+        counts.set(p.brandName, (counts.get(p.brandName) || 0) + 1);
+      }
+    });
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [products]);
 
   const categoryCounts = useMemo(() => {
     const counts = { All: products.length };
@@ -68,7 +86,7 @@ export function CollectionPage({
 
     const list = products.filter((p) => {
       if (q) {
-        const hay = `${p.title} ${p.subtitle} ${p.fabric} ${p.category} ${p.color}`.toLowerCase();
+        const hay = `${p.title} ${p.brandName || ''} ${p.subtitle} ${p.fabric} ${p.category} ${p.color} ${p.weave || ''} ${p.sku || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -79,6 +97,10 @@ export function CollectionPage({
       }
 
       if (selectedOccasion && !p.occasions.includes(selectedOccasion)) {
+        return false;
+      }
+
+      if (selectedBrands.length > 0 && !selectedBrands.includes(p.brandName)) {
         return false;
       }
 
@@ -93,6 +115,7 @@ export function CollectionPage({
       if (selectedPrice === '0-2000' && p.price > 2000) return false;
       if (selectedPrice === '2000-4000' && (p.price < 2000 || p.price > 4000)) return false;
       if (selectedPrice === '4000+' && p.price < 4000) return false;
+      if (selectedMinRating > 0 && Number(p.rating || 0) < selectedMinRating) return false;
 
       return true;
     });
@@ -103,15 +126,23 @@ export function CollectionPage({
     if (sortBy === 'price-desc') {
       return [...list].sort((a, b) => b.price - a.price);
     }
+    if (sortBy === 'rating') {
+      return [...list].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
+    }
+    if (sortBy === 'discount') {
+      return [...list].sort((a, b) => Number(b.discountPercent || 0) - Number(a.discountPercent || 0));
+    }
     return [...list].sort((a, b) => a.featuredOrder - b.featuredOrder);
   }, [
     products,
     searchQuery,
     selectedCategory,
     selectedOccasion,
+    selectedBrands,
     selectedFabrics,
     selectedColor,
     selectedPrice,
+    selectedMinRating,
     sortBy,
   ]);
 
@@ -129,12 +160,21 @@ export function CollectionPage({
     );
   };
 
+  const toggleBrand = (brandName) => {
+    setCurrentPage(1);
+    setSelectedBrands((prev) =>
+      prev.includes(brandName) ? prev.filter((b) => b !== brandName) : [...prev, brandName]
+    );
+  };
+
   const resetAllFilters = () => {
     setSelectedCategory('All');
     setSelectedPrice('all');
+    setSelectedBrands([]);
     setSelectedFabrics([]);
     setSelectedColor('');
     setSelectedOccasion('');
+    setSelectedMinRating(0);
     setCurrentPage(1);
     onClearSearch();
   };
@@ -204,6 +244,24 @@ export function CollectionPage({
         ))}
       </div>
 
+      {brandCounts.length > 0 && (
+        <div className="filter-group">
+          <h4>Brand</h4>
+          {brandCounts.map((b) => (
+            <label key={b.name} className="filter-check-row">
+              <input
+                type="checkbox"
+                checked={selectedBrands.includes(b.name)}
+                onChange={() => toggleBrand(b.name)}
+              />
+              <span>
+                {b.name} ({b.count})
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+
       <div className="filter-group">
         <h4>Fabric</h4>
         {['Silk', 'Banarasi', 'Cotton', 'Chanderi', 'Georgette'].map((fab) => (
@@ -216,6 +274,21 @@ export function CollectionPage({
             <span>{fab}</span>
           </label>
         ))}
+      </div>
+
+      <div className="filter-group">
+        <h4>Customer Ratings</h4>
+        <label className="filter-check-row">
+          <input
+            type="checkbox"
+            checked={selectedMinRating === 4}
+            onChange={() => {
+              setSelectedMinRating((prev) => (prev === 4 ? 0 : 4));
+              setCurrentPage(1);
+            }}
+          />
+          <span>4&#9733; &amp; above</span>
+        </label>
       </div>
 
       <div className="filter-group">
@@ -286,11 +359,89 @@ export function CollectionPage({
                 className="collection-sort-select"
               >
                 <option value="featured">Latest First</option>
+                <option value="rating">Customer Rating</option>
+                <option value="discount">Discount</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
               </select>
             </label>
           </div>
+
+          {(selectedCategory !== 'All' ||
+            selectedPrice !== 'all' ||
+            selectedBrands.length > 0 ||
+            selectedFabrics.length > 0 ||
+            selectedColor ||
+            selectedMinRating > 0 ||
+            searchQuery) && (
+            <div className="collection-active-chips">
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="collection-chip"
+                  onClick={onClearSearch}
+                >
+                  Search: {searchQuery} &times;
+                </button>
+              )}
+              {selectedCategory !== 'All' && (
+                <button
+                  type="button"
+                  className="collection-chip"
+                  onClick={() => setSelectedCategory('All')}
+                >
+                  {selectedCategory} &times;
+                </button>
+              )}
+              {selectedBrands.map((brandName) => (
+                <button
+                  key={brandName}
+                  type="button"
+                  className="collection-chip"
+                  onClick={() => toggleBrand(brandName)}
+                >
+                  Brand: {brandName} &times;
+                </button>
+              ))}
+              {selectedPrice !== 'all' && (
+                <button
+                  type="button"
+                  className="collection-chip"
+                  onClick={() => setSelectedPrice('all')}
+                >
+                  Price: &#8377;{selectedPrice} &times;
+                </button>
+              )}
+              {selectedFabrics.map((fab) => (
+                <button
+                  key={fab}
+                  type="button"
+                  className="collection-chip"
+                  onClick={() => toggleFabric(fab)}
+                >
+                  {fab} &times;
+                </button>
+              ))}
+              {selectedColor && (
+                <button
+                  type="button"
+                  className="collection-chip"
+                  onClick={() => setSelectedColor('')}
+                >
+                  Color: {selectedColor} &times;
+                </button>
+              )}
+              {selectedMinRating > 0 && (
+                <button
+                  type="button"
+                  className="collection-chip"
+                  onClick={() => setSelectedMinRating(0)}
+                >
+                  4&#9733; &amp; above &times;
+                </button>
+              )}
+            </div>
+          )}
 
           {paginatedProducts.length === 0 ? (
             <div className="empty-collection-state">
@@ -348,16 +499,32 @@ export function CollectionPage({
                     </div>
 
                     <div className="product-meta">
-                      <h3 className="product-title">
-                        <button
-                          type="button"
-                          className="product-title-btn"
-                          onClick={() => onOpenProduct(product)}
-                        >
-                          {product.title}
-                        </button>
-                      </h3>
-                      <p className="product-price">{product.formattedPrice}</p>
+                      {product.brandName && (
+                        <span className="product-brand-kicker">{product.brandName}</span>
+                      )}
+                      <div className="product-title-row">
+                        <h3 className="product-title">
+                          <button
+                            type="button"
+                            className="product-title-btn"
+                            onClick={() => onOpenProduct(product)}
+                          >
+                            {product.title}
+                          </button>
+                        </h3>
+                        <span className="product-rating-pill" title={`${product.rating} out of 5`}>
+                          {product.rating.toFixed(1)} &#9733;
+                        </span>
+                      </div>
+                      <p className="product-price-row">
+                        <span className="product-price">{product.formattedPrice}</span>
+                        {product.discountPercent > 0 && product.formattedMrpPrice && (
+                          <>
+                            <span className="product-mrp-strike">{product.formattedMrpPrice}</span>
+                            <span className="product-discount-pct">{product.discountPercent}% off</span>
+                          </>
+                        )}
+                      </p>
                     </div>
                   </article>
                 );
@@ -441,6 +608,7 @@ export function ProductDetailPage({
   onAddToBag,
   onBuyNow,
   onSelectProduct,
+  onSelectBrand,
 }) {
   return (
     <div className="page-view pdp-page-shell">
@@ -453,6 +621,7 @@ export function ProductDetailPage({
           onAddToBag={onAddToBag}
           onBuyNow={onBuyNow}
           onSelectProduct={onSelectProduct}
+          onSelectBrand={onSelectBrand}
         />
       </div>
     </div>
@@ -630,6 +799,7 @@ export function CheckoutPage({
   onUpdatePassword,
   onRequireLogin,
   onBackToShop,
+  onTrackOrder,
 }) {
   const [checkoutConfig, setCheckoutConfig] = useState(null);
   const [countries, setCountries] = useState([]);
@@ -729,6 +899,13 @@ export function CheckoutPage({
   const [billingStateManual, setBillingStateManual] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState('');
+  const [savedUpis, setSavedUpis] = useState([]);
+  const [savedCards, setSavedCards] = useState([]);
+  const [selectedSavedUpiId, setSelectedSavedUpiId] = useState('');
+  const [selectedSavedCardId, setSelectedSavedCardId] = useState('');
+  const [quickUpiInput, setQuickUpiInput] = useState('');
+  const [quickUpiMsg, setQuickUpiMsg] = useState('');
+  const [savingQuickUpi, setSavingQuickUpi] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -793,6 +970,33 @@ export function CheckoutPage({
 
     return () => {
       active = false;
+    };
+  }, [currentUser?.user_id, currentUser?.id]);
+
+  useEffect(() => {
+    const uid = currentUser?.user_id || currentUser?.id || null;
+    if (!uid) {
+      setSavedUpis([]);
+      setSavedCards([]);
+      setSelectedSavedUpiId('');
+      setSelectedSavedCardId('');
+      return undefined;
+    }
+    let mounted = true;
+    Promise.all([
+      storeService.fetchSavedUpis(uid),
+      storeService.fetchSavedCards(uid),
+    ]).then(([upis, cards]) => {
+      if (!mounted) return;
+      const uList = Array.isArray(upis) ? upis : [];
+      const cList = Array.isArray(cards) ? cards : [];
+      setSavedUpis(uList);
+      setSavedCards(cList);
+      if (uList[0]?.id) setSelectedSavedUpiId((prev) => prev || uList[0].id);
+      if (cList[0]?.id) setSelectedSavedCardId((prev) => prev || cList[0].id);
+    });
+    return () => {
+      mounted = false;
     };
   }, [currentUser?.user_id, currentUser?.id]);
 
@@ -1581,10 +1785,26 @@ export function CheckoutPage({
                 <span>{[bill.state, bill.country].filter(Boolean).join(', ')}</span>
               </div>
             </div>
-            <button type="button" className="btn-primary-espresso" onClick={onBackToShop}>
-              <span>Continue Exploring</span>
-              <ArrowRightIcon size={15} />
-            </button>
+            <div className="checkout-confirm-actions">
+              {onTrackOrder && placedOrder.id && (
+                <button
+                  type="button"
+                  className="btn-primary-espresso"
+                  onClick={() => onTrackOrder(placedOrder.id)}
+                >
+                  <span>Track Your Order</span>
+                  <ArrowRightIcon size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                className={onTrackOrder ? 'btn-outline-espresso' : 'btn-primary-espresso'}
+                onClick={onBackToShop}
+              >
+                <span>Continue Exploring</span>
+                <ArrowRightIcon size={15} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2696,19 +2916,107 @@ export function CheckoutPage({
                 <div className="payment-methods-list">
                   {paymentMethods.map((method) => {
                     const value = method.label || method.code;
+                    const isUpiOption = /upi/i.test(value);
+                    const isCardOption = /card/i.test(value);
+                    const isSelected = paymentMethod === value;
                     return (
-                      <label key={method.id || value} className="payment-radio-row">
-                        <input
-                          type="radio"
-                          name="payment-method"
-                          checked={paymentMethod === value}
-                          onChange={() => setPaymentMethod(value)}
-                        />
-                        <div className="payment-method-meta">
-                          <span>{method.label}</span>
-                          {method.description && <small>{method.description}</small>}
-                        </div>
-                      </label>
+                      <div key={method.id || value} className="payment-radio-block">
+                        <label className="payment-radio-row">
+                          <input
+                            type="radio"
+                            name="payment-method"
+                            checked={isSelected}
+                            onChange={() => setPaymentMethod(value)}
+                          />
+                          <div className="payment-method-meta">
+                            <span>{method.label}</span>
+                            {method.description && <small>{method.description}</small>}
+                          </div>
+                        </label>
+
+                        {isSelected && currentUser && isUpiOption && (
+                          <div className="checkout-saved-pay-box">
+                            {savedUpis.length > 0 && (
+                              <div className="checkout-saved-pay-pills">
+                                {savedUpis.map((u) => (
+                                  <button
+                                    key={u.id}
+                                    type="button"
+                                    className={`checkout-saved-pay-pill ${
+                                      selectedSavedUpiId === u.id ? 'is-selected' : ''
+                                    }`}
+                                    onClick={() => setSelectedSavedUpiId(u.id)}
+                                  >
+                                    <strong>{u.provider}</strong>
+                                    <span>{u.upiId}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="checkout-quick-upi-row">
+                              <input
+                                type="text"
+                                placeholder="Add & save UPI ID (e.g. name@oksbi)"
+                                value={quickUpiInput}
+                                onChange={(e) => {
+                                  setQuickUpiInput(e.target.value);
+                                  setQuickUpiMsg('');
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="btn-outline-espresso"
+                                disabled={savingQuickUpi}
+                                onClick={async () => {
+                                  const uid = currentUser?.user_id || currentUser?.id;
+                                  setSavingQuickUpi(true);
+                                  setQuickUpiMsg('');
+                                  try {
+                                    const updated = await storeService.addSavedUpiBackend(uid, {
+                                      upiId: quickUpiInput,
+                                    });
+                                    setSavedUpis(updated);
+                                    if (updated[0]?.id) setSelectedSavedUpiId(updated[0].id);
+                                    setQuickUpiInput('');
+                                    setQuickUpiMsg('Saved to your account.');
+                                  } catch (err) {
+                                    setQuickUpiMsg(err?.message || 'Invalid UPI ID.');
+                                  } finally {
+                                    setSavingQuickUpi(false);
+                                  }
+                                }}
+                              >
+                                {savingQuickUpi ? 'Saving...' : 'Save UPI'}
+                              </button>
+                            </div>
+                            {quickUpiMsg && <small className="checkout-quick-pay-msg">{quickUpiMsg}</small>}
+                          </div>
+                        )}
+
+                        {isSelected && currentUser && isCardOption && savedCards.length > 0 && (
+                          <div className="checkout-saved-pay-box">
+                            <div className="checkout-saved-pay-pills">
+                              {savedCards.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  className={`checkout-saved-pay-pill ${
+                                    selectedSavedCardId === c.id ? 'is-selected' : ''
+                                  }`}
+                                  onClick={() => setSelectedSavedCardId(c.id)}
+                                >
+                                  <strong>
+                                    {c.bankName} ({c.network})
+                                  </strong>
+                                  <span>
+                                    {c.maskedNumber} &bull; Exp {c.expiry}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -2858,6 +3166,9 @@ export function WishlistPage({
                 </div>
 
                 <div className="product-meta">
+                  {product.brandName && (
+                    <span className="product-brand-kicker">{product.brandName}</span>
+                  )}
                   <h3 className="product-title">
                     <button
                       type="button"
