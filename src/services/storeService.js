@@ -794,6 +794,18 @@ export const storeService = {
     throw new Error(res?.message || 'Order not found.');
   },
 
+  async fetchOrderInvoice(orderNumber) {
+    const clean = String(orderNumber || '').trim();
+    if (!clean) {
+      throw new Error('Order number is required.');
+    }
+    const res = await apiRequest(`/orders/${encodeURIComponent(clean)}/invoice?format=json`);
+    if (res && res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res?.message || 'Could not fetch order invoice.');
+  },
+
   async updateOrderPaymentStatus(id, payment_status) {
     const res = await apiRequest(`/orders/${id}/payment-status`, {
       method: 'PATCH',

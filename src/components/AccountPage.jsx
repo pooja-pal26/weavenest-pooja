@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { isAdminUser, storeService } from '../services/storeService';
+import InvoiceModal from './InvoiceModal';
+import { buildInvoiceDataFromOrder } from '../utils/invoiceGenerator';
 import {
   UserIcon,
   PackageIcon,
@@ -158,6 +160,8 @@ export default function AccountPage({
   const [offersOpen, setOffersOpen] = useState(false);
   const [showAllUpdates, setShowAllUpdates] = useState(false);
   const [liveTrackingMap, setLiveTrackingMap] = useState({});
+  const [activeInvoice, setActiveInvoice] = useState(null);
+  const [loadingInvoiceId, setLoadingInvoiceId] = useState(null);
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
 
   const currentYear = new Date().getFullYear();
@@ -663,6 +667,30 @@ export default function AccountPage({
     }
   };
 
+  const handleOpenInvoice = async (row) => {
+    if (!row || row.statusBucket !== 'delivered') return;
+    setLoadingInvoiceId(row.orderId);
+    let backendInvoice = null;
+    try {
+      backendInvoice = await storeService.fetchOrderInvoice(row.orderId);
+    } catch {
+      // Fallback to client-side invoice generation when offline / backend unavailable
+    } finally {
+      setLoadingInvoiceId(null);
+    }
+    const invoiceData = backendInvoice
+      ? buildInvoiceDataFromOrder(
+          {
+            ...row,
+            ...backendInvoice,
+            items: backendInvoice.items || row.allItems,
+          },
+          currentUser
+        )
+      : buildInvoiceDataFromOrder(row, currentUser);
+    setActiveInvoice(invoiceData);
+  };
+
   const handleOpenReview = (row) => {
     if (reviewingKey === row.rowKey) {
       setReviewingKey(null);
@@ -997,6 +1025,36 @@ export default function AccountPage({
                       </svg>
                       <span>Chat with us</span>
                     </button>
+                    {isDelivered && (
+                      <button
+                        type="button"
+                        className="order-detail-invoice-btn"
+                        disabled={loadingInvoiceId === selectedOrderRow.orderId}
+                        onClick={() => handleOpenInvoice(selectedOrderRow)}
+                      >
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                          <path d="M14 2v6h6" />
+                          <path d="M12 18v-6" />
+                          <path d="m9 15 3 3 3-3" />
+                        </svg>
+                        <span>
+                          {loadingInvoiceId === selectedOrderRow.orderId
+                            ? 'Generating Invoice...'
+                            : 'Download Invoice'}
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="orders-track-link-btn"
@@ -1289,10 +1347,24 @@ export default function AccountPage({
                       </div>
                     )}
                   </div>
+
+                  {isDelivered && (
+                    <button
+                      type="button"
+                      className="btn-primary-espresso order-side-invoice-btn"
+                      disabled={loadingInvoiceId === selectedOrderRow.orderId}
+                      onClick={() => handleOpenInvoice(selectedOrderRow)}
+                    >
+                      {loadingInvoiceId === selectedOrderRow.orderId
+                        ? 'Generating Invoice...'
+                        : 'Download Invoice'}
+                    </button>
+                  )}
                 </div>
               </aside>
             </div>
           </div>
+          <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
         </div>
       );
     }
@@ -1485,6 +1557,18 @@ export default function AccountPage({
                                 <TruckIcon size={14} />
                                 <span>Track Order</span>
                               </button>
+                              {row.statusBucket === 'delivered' && (
+                                <button
+                                  type="button"
+                                  className="order-detail-invoice-btn"
+                                  disabled={loadingInvoiceId === row.orderId}
+                                  onClick={() => handleOpenInvoice(row)}
+                                >
+                                  {loadingInvoiceId === row.orderId
+                                    ? 'Generating...'
+                                    : 'Download Invoice'}
+                                </button>
+                              )}
                               {row.statusBucket === 'delivered' && row.productId && (
                                 <button
                                   type="button"
@@ -1623,6 +1707,7 @@ export default function AccountPage({
             </section>
           </div>
         </div>
+        <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
       </div>
     );
   }

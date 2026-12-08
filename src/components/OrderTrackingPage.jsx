@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { storeService } from '../services/storeService';
+import InvoiceModal from './InvoiceModal';
+import { buildInvoiceDataFromOrder } from '../utils/invoiceGenerator';
 import {
   ChevronRightIcon,
   PackageIcon,
@@ -61,6 +63,7 @@ export default function OrderTrackingPage({
   const [trackingData, setTrackingData] = useState(null);
   const [loading, setLoading] = useState(Boolean(initialOrderNumber));
   const [error, setError] = useState('');
+  const [activeInvoice, setActiveInvoice] = useState(null);
 
   useEffect(() => {
     setSearchInput(initialOrderNumber || '');
@@ -253,6 +256,17 @@ export default function OrderTrackingPage({
                   >
                     Refresh Status
                   </button>
+                  {stageIdx === 3 && (
+                    <button
+                      type="button"
+                      className="order-detail-invoice-btn"
+                      onClick={() =>
+                        setActiveInvoice(buildInvoiceDataFromOrder(trackingData, currentUser))
+                      }
+                    >
+                      Download Invoice
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -411,6 +425,7 @@ export default function OrderTrackingPage({
           </div>
         )}
       </div>
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }
