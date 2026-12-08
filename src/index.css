@@ -7640,6 +7640,25 @@ textarea:focus-visible {
   text-align: right;
 }
 
+.invoice-item-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.invoice-item-thumb {
+  width: 48px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #e2d6c4;
+  flex-shrink: 0;
+}
+
+.invoice-item-meta {
+  min-width: 0;
+}
+
 .invoice-item-sub {
   font-size: 0.76rem;
   color: #6e5344;

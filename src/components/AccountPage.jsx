@@ -678,12 +678,27 @@ export default function AccountPage({
     } finally {
       setLoadingInvoiceId(null);
     }
+    const mergedItems = Array.isArray(backendInvoice?.items)
+      ? backendInvoice.items.map((bItem, idx) => {
+          const localMatch =
+            (row.allItems || []).find((li) => String(li.id) === String(bItem.product_id)) ||
+            (row.allItems || [])[idx] ||
+            {};
+          return {
+            ...localMatch,
+            ...bItem,
+            image: localMatch.image || bItem.image_url || row.image || '',
+          };
+        })
+      : row.allItems;
+
     const invoiceData = backendInvoice
       ? buildInvoiceDataFromOrder(
           {
             ...row,
             ...backendInvoice,
-            items: backendInvoice.items || row.allItems,
+            allItems: mergedItems,
+            items: mergedItems,
           },
           currentUser
         )

@@ -99,9 +99,20 @@ export default function InvoiceModal({ invoice, onClose }) {
                   <tr key={`${item.sku}-${item.srNo}`}>
                     <td>{item.srNo}</td>
                     <td>
-                      <strong>{item.title}</strong>
-                      {item.variant && <div className="invoice-item-sub">{item.variant}</div>}
-                      <div className="invoice-item-sku">SKU: {item.sku}</div>
+                      <div className="invoice-item-cell">
+                        {item.image && (
+                          <img
+                            src={item.image}
+                            alt={item.title}
+                            className="invoice-item-thumb"
+                          />
+                        )}
+                        <div className="invoice-item-meta">
+                          <strong>{item.title}</strong>
+                          {item.variant && <div className="invoice-item-sub">{item.variant}</div>}
+                          <div className="invoice-item-sku">SKU: {item.sku}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="is-center">{item.qty}</td>
                     <td className="is-right">{fmtInr(item.unitPrice)}</td>

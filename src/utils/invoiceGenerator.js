@@ -1,3 +1,5 @@
+import { resolveMediaUrl } from '../services/apiClient';
+
 function escapeHtml(val) {
   return String(val ?? '')
     .replace(/&/g, '&amp;')
@@ -42,6 +44,7 @@ export function buildInvoiceDataFromOrder(orderLike, currentUser = null) {
           mrpPrice: orderLike?.mrpUnitPrice ?? orderLike?.unitPrice ?? orderLike?.displayPrice ?? 0,
           color: orderLike?.color || '',
           fabric: orderLike?.fabric || '',
+          image: orderLike?.image || '',
         },
       ];
 
@@ -50,11 +53,18 @@ export function buildInvoiceDataFromOrder(orderLike, currentUser = null) {
     const unitPrice = Number(it?.price ?? it?.unit_price ?? 0);
     const mrpPrice = Number(it?.mrpPrice ?? it?.mrp_price ?? unitPrice);
     const variant = [it?.color, it?.fabric].filter(Boolean).join(', ');
+    const rawImage =
+      it?.image ||
+      it?.image_url ||
+      it?.product?.images?.[0]?.image_url ||
+      (idx === 0 ? orderLike?.image : '') ||
+      '';
     return {
       srNo: idx + 1,
       sku: it?.sku || `WN-${it?.id || it?.product_id || idx + 1}`,
       title: it?.title || it?.product?.product_name || `Product #${idx + 1}`,
       variant,
+      image: resolveMediaUrl(rawImage),
       qty,
       unitPrice,
       mrpPrice: mrpPrice > unitPrice ? mrpPrice : unitPrice,
@@ -118,9 +128,18 @@ export function generateInvoiceHtml(invoice) {
       (it) => `<tr>
         <td>${it.srNo}</td>
         <td>
-          <strong>${escapeHtml(it.title)}</strong>
-          ${it.variant ? `<div style="color:#6e5344;font-size:12px;">${escapeHtml(it.variant)}</div>` : ''}
-          <div style="color:#8b7060;font-size:11px;">SKU: ${escapeHtml(it.sku)}</div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${
+              it.image
+                ? `<img src="${escapeHtml(it.image)}" alt="${escapeHtml(it.title)}" style="width:46px;height:52px;object-fit:cover;border-radius:4px;border:1px solid #e2d6c4;flex-shrink:0;" onerror="this.style.display='none'" />`
+                : ''
+            }
+            <div>
+              <strong>${escapeHtml(it.title)}</strong>
+              ${it.variant ? `<div style="color:#6e5344;font-size:12px;">${escapeHtml(it.variant)}</div>` : ''}
+              <div style="color:#8b7060;font-size:11px;">SKU: ${escapeHtml(it.sku)}</div>
+            </div>
+          </div>
         </td>
         <td style="text-align:center;">${it.qty}</td>
         <td style="text-align:right;">${fmtInr(it.unitPrice)}</td>
