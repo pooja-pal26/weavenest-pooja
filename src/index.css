@@ -2872,11 +2872,11 @@ textarea:focus-visible {
 }
 
 .admin-topbar {
-  background: var(--bg-espresso);
+  background: var(--bg-espresso-dark);
   color: var(--text-cream);
-  padding: 0.6rem 1.25rem;
-  margin-bottom: 0;
-  border-bottom: 1px solid rgba(250, 243, 232, 0.16);
+  padding: 0.65rem 1.25rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(212, 168, 83, 0.35);
 }
 
 .admin-topbar-inner {
@@ -2948,6 +2948,7 @@ textarea:focus-visible {
 .admin-sidebar {
   display: flex;
   flex-direction: column;
+  padding-top: 0.45rem;
   background: var(--bg-espresso);
   border-radius: 0;
   overflow: hidden;
