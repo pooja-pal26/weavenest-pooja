@@ -1142,6 +1142,9 @@ textarea:focus-visible {
   height: 66px;
   width: auto;
   object-fit: contain;
+  background-color: var(--bg-cream);
+  padding: 6px 12px;
+  border-radius: 6px;
 }
 
 .footer-brand-divider {

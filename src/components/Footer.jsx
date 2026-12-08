@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { storeService } from '../services/storeService';
+import weavenestLogo from '../assets/weavenest-logo.png';
 import {
   ArrowRightIcon,
   TruckIcon,
@@ -62,13 +63,16 @@ export default function Footer({ config, onNavigate, onNotify }) {
               onNavigate('/');
             }}
           >
-            {config.logoUrl && (
-              <img
-                src={config.logoUrl}
-                alt={config.logoAlt}
-                className="footer-logo-img"
-              />
-            )}
+            <img
+              src={config.logoUrl || weavenestLogo}
+              alt={config.logoAlt || 'WeaveNest'}
+              className="footer-logo-img"
+              onError={(e) => {
+                if (e.currentTarget.src !== weavenestLogo) {
+                  e.currentTarget.src = weavenestLogo;
+                }
+              }}
+            />
           </a>
           <span className="footer-brand-divider" aria-hidden="true" />
           <p className="footer-brand-tagline">

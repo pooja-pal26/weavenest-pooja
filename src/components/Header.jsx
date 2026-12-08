@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { isAdminUser } from '../services/storeService';
+import weavenestLogo from '../assets/weavenest-logo.png';
 import {
   SearchIcon,
   UserIcon,
@@ -144,13 +145,16 @@ export default function Header({
               handleRouteNav('/');
             }}
           >
-            {config?.headerLogoUrl && (
-              <img
-                src={config.headerLogoUrl}
-                alt={config.headerLogoAlt}
-                className="brand-logo-img"
-              />
-            )}
+            <img
+              src={config?.headerLogoUrl || weavenestLogo}
+              alt={config?.headerLogoAlt || 'WeaveNest'}
+              className="brand-logo-img"
+              onError={(e) => {
+                if (e.currentTarget.src !== weavenestLogo) {
+                  e.currentTarget.src = weavenestLogo;
+                }
+              }}
+            />
           </a>
         </div>
 
@@ -163,13 +167,16 @@ export default function Header({
             handleRouteNav('/');
           }}
         >
-          {config?.headerLogoUrl && (
-            <img
-              src={config.headerLogoUrl}
-              alt={config.headerLogoAlt}
-              className="brand-logo-img"
-            />
-          )}
+          <img
+            src={config?.headerLogoUrl || weavenestLogo}
+            alt={config?.headerLogoAlt || 'WeaveNest'}
+            className="brand-logo-img"
+            onError={(e) => {
+              if (e.currentTarget.src !== weavenestLogo) {
+                e.currentTarget.src = weavenestLogo;
+              }
+            }}
+          />
         </a>
 
         <nav className="desktop-nav" aria-label="Primary navigation">
