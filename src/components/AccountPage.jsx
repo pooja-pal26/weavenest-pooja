@@ -65,6 +65,25 @@ function formatOrderShortDate(dateValue) {
   });
 }
 
+function formatOrderTimelineDate(dateValue) {
+  if (!dateValue) return '';
+  const dt = new Date(dateValue);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatPaymentMethodLabel(method) {
+  const m = String(method || 'cod').trim().toLowerCase();
+  if (m === 'cod' || m === 'cash_on_delivery') return 'Cash On Delivery';
+  if (m === 'upi') return 'UPI';
+  if (m === 'card' || m === 'cards') return 'Credit / Debit Card';
+  if (m === 'netbanking') return 'Net Banking';
+  return String(method || 'Cash On Delivery').toUpperCase();
+}
+
 export default function AccountPage({
   activeSection = 'profile',
   currentUser = null,
@@ -131,6 +150,14 @@ export default function AccountPage({
   const [reviewForm, setReviewForm] = useState({ rating: 5, title: '', comment: '' });
   const [submittingReview, setSubmittingReview] = useState(false);
   const [expandedOrderKey, setExpandedOrderKey] = useState(null);
+  const [selectedOrderRowKey, setSelectedOrderRowKey] = useState(null);
+  const [deliveryDetailsOpen, setDeliveryDetailsOpen] = useState(false);
+  const [priceDetailsOpen, setPriceDetailsOpen] = useState(true);
+  const [feesExpanded, setFeesExpanded] = useState(false);
+  const [discountExpanded, setDiscountExpanded] = useState(false);
+  const [offersOpen, setOffersOpen] = useState(false);
+  const [showAllUpdates, setShowAllUpdates] = useState(false);
+  const [liveTrackingMap, setLiveTrackingMap] = useState({});
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
 
   const currentYear = new Date().getFullYear();
@@ -156,10 +183,32 @@ export default function AccountPage({
     const rows = [];
     (orders || []).forEach((ord) => {
       const items = Array.isArray(ord.items) && ord.items.length > 0 ? ord.items : [null];
+      const enrichedOrderItems = (Array.isArray(ord.items) ? ord.items : []).map((it) => {
+        const prod = it?.id ? productLookup.get(String(it.id)) : null;
+        const unit = Number(it?.price || 0);
+        const mrp = Number(prod?.mrpPrice || unit);
+        return {
+          id: it?.id ? String(it.id) : null,
+          title: it?.title || prod?.title || `Order ${ord.id}`,
+          qty: Number(it?.qty || 1),
+          price: unit,
+          mrpPrice: mrp > unit ? mrp : unit,
+          image: it?.image || prod?.image || prod?.gallery?.[0] || '',
+        };
+      });
+
       items.forEach((item, idx) => {
         const matchedProduct = item?.id ? productLookup.get(String(item.id)) : null;
         const unitPrice = item ? Number(item.price || 0) : Number(ord.total || 0);
+        const mrpUnitPrice = Number(matchedProduct?.mrpPrice || unitPrice);
         const qty = item ? Number(item.qty || 1) : 1;
+        const fallbackImg = item?.image || matchedProduct?.image || matchedProduct?.gallery?.[0] || '';
+        const gallery = Array.isArray(matchedProduct?.gallery) && matchedProduct.gallery.length > 0
+          ? matchedProduct.gallery
+          : fallbackImg
+          ? [fallbackImg]
+          : [];
+
         rows.push({
           rowKey: `${ord.id}-${item?.id || 'order'}-${idx}`,
           orderId: ord.id,
@@ -174,11 +223,20 @@ export default function AccountPage({
           discount: Number(ord.discount || 0),
           orderTotal: Number(ord.total || 0),
           shippingAddress: ord.shippingAddress || '',
+          courierPartner: ord.courierPartner || 'WeaveNest Express',
+          trackingNumber: ord.trackingNumber || '',
+          estimatedDelivery: ord.estimatedDelivery || '',
+          trackingHistory: Array.isArray(ord.trackingHistory) ? ord.trackingHistory : [],
+          allItems: enrichedOrderItems,
           productId: item?.id || null,
           title: item?.title || `Order ${ord.id}`,
+          brandName: matchedProduct?.brandName || 'The WeaveNest Atelier',
           qty,
+          unitPrice,
+          mrpUnitPrice: mrpUnitPrice > unitPrice ? mrpUnitPrice : unitPrice,
           displayPrice: item ? unitPrice * qty : Number(ord.total || 0),
-          image: item?.image || matchedProduct?.image || matchedProduct?.gallery?.[0] || '',
+          image: fallbackImg,
+          gallery,
           color: matchedProduct?.color || '',
           fabric: matchedProduct?.fabric || '',
         });
@@ -255,6 +313,12 @@ export default function AccountPage({
       mounted = false;
     };
   }, [currentUser]);
+
+  useEffect(() => {
+    if (activeSection !== 'orders') {
+      setSelectedOrderRowKey(null);
+    }
+  }, [activeSection]);
 
   if (!currentUser) {
     return (
@@ -578,6 +642,27 @@ export default function AccountPage({
     setOrderSearchQuery(orderSearchInput);
   };
 
+  const handleOpenOrderDetails = async (row) => {
+    setSelectedOrderRowKey(row.rowKey);
+    setDeliveryDetailsOpen(false);
+    setPriceDetailsOpen(true);
+    setFeesExpanded(false);
+    setDiscountExpanded(false);
+    setOffersOpen(false);
+    setShowAllUpdates(false);
+    setReviewingKey(null);
+    if (row.orderId && !liveTrackingMap[row.orderId]) {
+      try {
+        const live = await storeService.trackOrder(row.orderId);
+        if (live) {
+          setLiveTrackingMap((prev) => ({ ...prev, [row.orderId]: live }));
+        }
+      } catch {
+        // Fallback to order's embedded tracking fields
+      }
+    }
+  };
+
   const handleOpenReview = (row) => {
     if (reviewingKey === row.rowKey) {
       setReviewingKey(null);
@@ -673,6 +758,545 @@ export default function AccountPage({
   };
 
   if (activeSection === 'orders') {
+    const selectedOrderRow = selectedOrderRowKey
+      ? orderRows.find((r) => r.rowKey === selectedOrderRowKey) || null
+      : null;
+
+    if (selectedOrderRow) {
+      const liveTrack = liveTrackingMap[selectedOrderRow.orderId] || null;
+      const trackingHistory =
+        (Array.isArray(liveTrack?.trackingHistory) && liveTrack.trackingHistory.length > 0
+          ? liveTrack.trackingHistory
+          : selectedOrderRow.trackingHistory) || [];
+
+      const rawStatusLower = String(selectedOrderRow.rawStatus || '').trim().toLowerCase();
+      const isCancelled = selectedOrderRow.statusBucket === 'cancelled';
+      const isDelivered = selectedOrderRow.statusBucket === 'delivered';
+      const confirmedDate = formatOrderTimelineDate(selectedOrderRow.createdAt);
+      const updatedDate = formatOrderTimelineDate(selectedOrderRow.updatedAt || selectedOrderRow.createdAt);
+
+      const timelineItems = isCancelled
+        ? [
+            {
+              label: confirmedDate ? `Order Confirmed, ${confirmedDate}` : 'Order Confirmed',
+              state: 'done',
+            },
+            {
+              label: updatedDate ? `Cancelled, ${updatedDate}` : 'Cancelled',
+              state: 'cancelled',
+            },
+          ]
+        : [
+            {
+              label: confirmedDate ? `Order Confirmed, ${confirmedDate}` : 'Order Confirmed',
+              state: 'done',
+            },
+            {
+              label: 'Packed & Quality Checked',
+              state: ['processing', 'shipped', 'delivered'].includes(rawStatusLower) ? 'done' : 'pending',
+            },
+            {
+              label: 'Shipped',
+              state: ['shipped', 'delivered'].includes(rawStatusLower) ? 'done' : 'pending',
+            },
+            {
+              label: isDelivered && updatedDate ? `Delivered, ${updatedDate}` : 'Delivered',
+              state: isDelivered ? 'done' : 'pending',
+            },
+          ];
+
+      const sellingPrice = Number(selectedOrderRow.subtotal || selectedOrderRow.orderTotal || 0);
+      const mrpFromItems = (selectedOrderRow.allItems || []).reduce(
+        (sum, it) => sum + Number(it.mrpPrice || it.price || 0) * Number(it.qty || 1),
+        0
+      );
+      const listingPrice = mrpFromItems > sellingPrice ? mrpFromItems : sellingPrice;
+      const totalFees = Number(selectedOrderRow.shipping || 0);
+      const otherDiscount = Number(selectedOrderRow.discount || 0);
+      const mrpSavings = Math.max(0, listingPrice - sellingPrice);
+      const totalAmount = Number(selectedOrderRow.orderTotal || Math.max(0, sellingPrice + totalFees - otherDiscount));
+      const totalSavings = mrpSavings + otherDiscount;
+      const thumbList = (selectedOrderRow.gallery && selectedOrderRow.gallery.length > 0
+        ? selectedOrderRow.gallery
+        : selectedOrderRow.image
+        ? [selectedOrderRow.image]
+        : []
+      ).slice(0, 2);
+      const isReviewOpen = reviewingKey === selectedOrderRow.rowKey;
+
+      const statusNote = isCancelled
+        ? 'Your order was cancelled as per your request.'
+        : isDelivered
+        ? 'Your handcrafted weave has been delivered.'
+        : 'Your weave is being prepared for doorstep delivery.';
+
+      return (
+        <div className="page-view account-page-shell">
+          <div className="container">
+            <nav className="orders-breadcrumb" aria-label="Breadcrumb">
+              <button type="button" onClick={() => onNavigate('/')}>
+                Home
+              </button>
+              <ChevronRightIcon size={13} />
+              <button type="button" onClick={() => onNavigate('/account')}>
+                My Account
+              </button>
+              <ChevronRightIcon size={13} />
+              <button type="button" onClick={() => setSelectedOrderRowKey(null)}>
+                My Orders
+              </button>
+              <ChevronRightIcon size={13} />
+              <span>{selectedOrderRow.orderId}</span>
+            </nav>
+
+            <div className="order-detail-grid">
+              <div className="order-detail-main-col">
+                <div className="order-detail-card">
+                  <div className="order-detail-product-head">
+                    <div className="order-detail-product-info">
+                      <button
+                        type="button"
+                        className="order-detail-title-btn"
+                        onClick={() =>
+                          selectedOrderRow.productId &&
+                          onNavigate(`/product/${selectedOrderRow.productId}`)
+                        }
+                      >
+                        {selectedOrderRow.title}
+                      </button>
+                      <p className="order-detail-variant">
+                        {[selectedOrderRow.color, selectedOrderRow.fabric, `Qty: ${selectedOrderRow.qty}`]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </p>
+                      <p className="order-detail-seller">Seller: {selectedOrderRow.brandName}</p>
+                      <div className="order-detail-price-line">
+                        <strong>
+                          &#8377;{Number(selectedOrderRow.displayPrice || totalAmount).toLocaleString('en-IN')}
+                        </strong>
+                        {(mrpSavings > 0 || otherDiscount > 0) && (
+                          <span className="order-detail-offer-pill">
+                            {otherDiscount > 0 ? 'Offer applied' : `${Math.round((mrpSavings / listingPrice) * 100)}% off`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="order-detail-thumbs">
+                      {thumbList.length > 0 ? (
+                        thumbList.map((imgSrc, i) => (
+                          <img
+                            key={`${selectedOrderRow.rowKey}-thumb-${i}`}
+                            src={imgSrc}
+                            alt={selectedOrderRow.title}
+                            className="order-detail-thumb-img"
+                            onClick={() =>
+                              selectedOrderRow.productId &&
+                              onNavigate(`/product/${selectedOrderRow.productId}`)
+                            }
+                          />
+                        ))
+                      ) : (
+                        <div className="orders-item-thumb-fallback" aria-hidden="true">
+                          <PackageIcon size={26} />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {selectedOrderRow.allItems.length > 1 && (
+                    <div className="order-detail-extra-items">
+                      <span>+{selectedOrderRow.allItems.length - 1} other item(s) in this order</span>
+                    </div>
+                  )}
+
+                  <div className="order-detail-timeline-block">
+                    <div className="order-detail-vtimeline">
+                      {timelineItems.map((step, idx) => (
+                        <div
+                          key={`${step.label}-${idx}`}
+                          className={`order-detail-vstep is-${step.state} ${
+                            idx === timelineItems.length - 1 ? 'is-last' : ''
+                          }`}
+                        >
+                          <span className="order-detail-vdot" aria-hidden="true">
+                            {step.state === 'done' ? '✓' : step.state === 'cancelled' ? '✓' : ''}
+                          </span>
+                          <span className="order-detail-vlabel">{step.label}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="order-detail-updates-btn"
+                      onClick={() => setShowAllUpdates((prev) => !prev)}
+                    >
+                      <span>{showAllUpdates ? 'Hide Updates' : 'See All Updates'}</span>
+                      <ChevronRightIcon size={14} />
+                    </button>
+
+                    {showAllUpdates && (
+                      <div className="order-detail-updates-list">
+                        {trackingHistory.length > 0 ? (
+                          trackingHistory.map((cp, idx) => (
+                            <div key={idx} className="order-detail-update-item">
+                              <strong>{cp.title || cp.status}</strong>
+                              <span>
+                                {[cp.location, formatOrderTimelineDate(cp.timestamp)]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </span>
+                              {cp.note && <p>{cp.note}</p>}
+                            </div>
+                          ))
+                        ) : (
+                          <p className="order-detail-update-empty">
+                            Order #{selectedOrderRow.orderId} • Status: {selectedOrderRow.rawStatus}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="order-detail-status-note">{statusNote}</p>
+
+                    {['pending', 'processing'].includes(rawStatusLower) && (
+                      <div className="order-detail-cancel-row">
+                        <button
+                          type="button"
+                          className="orders-cancel-btn"
+                          disabled={cancellingOrderId === selectedOrderRow.orderId}
+                          onClick={() => handleCancelOrder(selectedOrderRow.orderId)}
+                        >
+                          {cancellingOrderId === selectedOrderRow.orderId
+                            ? 'Cancelling...'
+                            : 'Cancel Order'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="order-detail-chat-bar">
+                    <button
+                      type="button"
+                      className="order-detail-chat-btn"
+                      onClick={() => onNavigate('/contact')}
+                    >
+                      <svg
+                        width="17"
+                        height="17"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      </svg>
+                      <span>Chat with us</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="orders-track-link-btn"
+                      onClick={() =>
+                        onNavigate(`/track-order/${encodeURIComponent(selectedOrderRow.orderId)}`)
+                      }
+                    >
+                      <TruckIcon size={15} />
+                      <span>Track Order</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="order-detail-rate-card">
+                  <h3>Rate your experience</h3>
+                  <button
+                    type="button"
+                    className="order-detail-rate-row"
+                    onClick={() => handleOpenReview(selectedOrderRow)}
+                  >
+                    <span className="order-detail-rate-left">
+                      <StarIcon size={16} filled={isReviewOpen} />
+                      <span>
+                        {isCancelled
+                          ? 'How was your cancellation experience?'
+                          : 'How was your experience with this weave?'}
+                      </span>
+                    </span>
+                    <ChevronRightIcon size={15} />
+                  </button>
+
+                  {isReviewOpen && (
+                    <form
+                      className="orders-review-box"
+                      onSubmit={(e) => handleSubmitReview(e, selectedOrderRow)}
+                    >
+                      <div className="orders-review-stars">
+                        <span>Your Rating:</span>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            className={`orders-star-btn ${
+                              star <= reviewForm.rating ? 'is-active' : ''
+                            }`}
+                            aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                            onClick={() =>
+                              setReviewForm((p) => ({ ...p, rating: star }))
+                            }
+                          >
+                            <StarIcon size={17} filled={star <= reviewForm.rating} />
+                          </button>
+                        ))}
+                      </div>
+                      <div className="orders-review-inputs">
+                        <input
+                          type="text"
+                          placeholder="Review title (optional)"
+                          value={reviewForm.title}
+                          onChange={(e) =>
+                            setReviewForm((p) => ({ ...p, title: e.target.value }))
+                          }
+                        />
+                        <textarea
+                          rows={2}
+                          placeholder="Share your experience..."
+                          value={reviewForm.comment}
+                          onChange={(e) =>
+                            setReviewForm((p) => ({ ...p, comment: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="orders-review-actions">
+                        <button
+                          type="submit"
+                          className="btn-primary-espresso"
+                          disabled={submittingReview}
+                        >
+                          {submittingReview ? 'Submitting...' : 'Submit Review'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link-underline"
+                          onClick={() => setReviewingKey(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              </div>
+
+              <aside className="order-detail-side-col" aria-label="Order delivery and price details">
+                <div className="order-side-card">
+                  <button
+                    type="button"
+                    className="order-side-accordion-head"
+                    aria-expanded={deliveryDetailsOpen}
+                    onClick={() => setDeliveryDetailsOpen((v) => !v)}
+                  >
+                    <span>Delivery details</span>
+                    <span className={`order-chevron-box ${deliveryDetailsOpen ? 'is-open' : ''}`}>
+                      <ChevronRightIcon size={14} />
+                    </span>
+                  </button>
+                  {deliveryDetailsOpen && (
+                    <div className="order-side-accordion-body">
+                      <p className="order-delivery-name">
+                        {currentUser?.name || 'Customer'}
+                        {currentUser?.phone ? ` • ${currentUser.phone}` : ''}
+                      </p>
+                      <p className="order-delivery-address">
+                        {liveTrack?.shippingAddress ||
+                          selectedOrderRow.shippingAddress ||
+                          'Saved shipping address'}
+                      </p>
+                      <div className="order-delivery-meta">
+                        <span>
+                          Courier: {liveTrack?.courierPartner || selectedOrderRow.courierPartner}
+                        </span>
+                        {(liveTrack?.trackingNumber || selectedOrderRow.trackingNumber) && (
+                          <span>
+                            Tracking #: {liveTrack?.trackingNumber || selectedOrderRow.trackingNumber}
+                          </span>
+                        )}
+                        {(liveTrack?.estimatedDelivery || selectedOrderRow.estimatedDelivery) && (
+                          <span>
+                            Est. Delivery:{' '}
+                            {formatOrderTimelineDate(
+                              liveTrack?.estimatedDelivery || selectedOrderRow.estimatedDelivery
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="order-side-card">
+                  <button
+                    type="button"
+                    className="order-side-accordion-head"
+                    aria-expanded={priceDetailsOpen}
+                    onClick={() => setPriceDetailsOpen((v) => !v)}
+                  >
+                    <span>Price details</span>
+                    <span className={`order-chevron-box ${priceDetailsOpen ? 'is-open' : ''}`}>
+                      <ChevronRightIcon size={14} />
+                    </span>
+                  </button>
+
+                  {priceDetailsOpen && (
+                    <div className="order-price-box">
+                      <div className="order-price-row">
+                        <span>Listing price</span>
+                        <span className={listingPrice > sellingPrice ? 'is-strike' : ''}>
+                          &#8377;{listingPrice.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+
+                      <div className="order-price-row">
+                        <span className="order-price-label-with-info">
+                          <span>Selling price</span>
+                          <span
+                            className="order-info-dot"
+                            title="Item price before shipping and extra order discounts"
+                          >
+                            i
+                          </span>
+                        </span>
+                        <span>&#8377;{sellingPrice.toLocaleString('en-IN')}</span>
+                      </div>
+
+                      <div className="order-price-row-group">
+                        <button
+                          type="button"
+                          className="order-price-row order-price-toggle-row"
+                          onClick={() => setFeesExpanded((v) => !v)}
+                        >
+                          <span className="order-price-label-with-info">
+                            <span>Total fees</span>
+                            <span className={`order-inline-caret ${feesExpanded ? 'is-open' : ''}`}>
+                              &#9662;
+                            </span>
+                          </span>
+                          <span>&#8377;{totalFees.toLocaleString('en-IN')}</span>
+                        </button>
+                        {feesExpanded && (
+                          <div className="order-price-subrow">
+                            <span>Shipping &amp; Handling</span>
+                            <span>
+                              {totalFees === 0 ? 'FREE' : `₹${totalFees.toLocaleString('en-IN')}`}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="order-price-row-group">
+                        <button
+                          type="button"
+                          className="order-price-row order-price-toggle-row"
+                          onClick={() => setDiscountExpanded((v) => !v)}
+                        >
+                          <span className="order-price-label-with-info">
+                            <span>Other discount</span>
+                            <span
+                              className={`order-inline-caret ${discountExpanded ? 'is-open' : ''}`}
+                            >
+                              &#9662;
+                            </span>
+                          </span>
+                          <span className={otherDiscount > 0 ? 'is-discount-green' : ''}>
+                            {otherDiscount > 0
+                              ? `-₹${otherDiscount.toLocaleString('en-IN')}`
+                              : '₹0'}
+                          </span>
+                        </button>
+                        {discountExpanded && (
+                          <div className="order-price-subrow">
+                            <span>Order / Coupon Discount</span>
+                            <span className={otherDiscount > 0 ? 'is-discount-green' : ''}>
+                              {otherDiscount > 0
+                                ? `-₹${otherDiscount.toLocaleString('en-IN')}`
+                                : '₹0'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="order-price-total-row">
+                        <span>Total amount</span>
+                        <strong>&#8377;{totalAmount.toLocaleString('en-IN')}</strong>
+                      </div>
+
+                      <div className="order-paid-by-box">
+                        <span>Paid By</span>
+                        <span className="order-paid-by-method">
+                          <WalletIcon size={15} />
+                          <span>{formatPaymentMethodLabel(selectedOrderRow.paymentMethod)}</span>
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="order-offers-earned-wrap">
+                    <button
+                      type="button"
+                      className="order-offers-earned-btn"
+                      aria-expanded={offersOpen}
+                      onClick={() => setOffersOpen((v) => !v)}
+                    >
+                      <span className="order-offers-earned-left">
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                          <path d="M4 22h16" />
+                          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                        </svg>
+                        <span>Offers earned</span>
+                      </span>
+                      <span className={`order-inline-caret ${offersOpen ? 'is-open' : ''}`}>
+                        &#9662;
+                      </span>
+                    </button>
+                    {offersOpen && (
+                      <div className="order-offers-earned-body">
+                        {totalSavings > 0 ? (
+                          <p>
+                            You saved <strong>&#8377;{totalSavings.toLocaleString('en-IN')}</strong> on
+                            this order{totalFees === 0 ? ' + Free Shipping!' : '.'}
+                          </p>
+                        ) : totalFees === 0 ? (
+                          <p>Free Shipping unlocked on this order.</p>
+                        ) : (
+                          <p>No extra promotional offers applied on this order.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const hasActiveOrderFilters =
       selectedOrderStatuses.length > 0 ||
       selectedOrderTimes.length > 0 ||
@@ -791,7 +1415,11 @@ export default function AccountPage({
                     const statusCopy = getOrderStatusCopy(row);
                     const isReviewOpen = reviewingKey === row.rowKey;
                     return (
-                      <article key={row.rowKey} className="orders-item-card">
+                      <article
+                        key={row.rowKey}
+                        className="orders-item-card is-clickable"
+                        onClick={() => handleOpenOrderDetails(row)}
+                      >
                         <div className="orders-item-row">
                           <div className="orders-item-media">
                             {row.image ? (
@@ -799,9 +1427,10 @@ export default function AccountPage({
                                 src={row.image}
                                 alt={row.title}
                                 className="orders-item-thumb"
-                                onClick={() =>
-                                  row.productId && onNavigate(`/product/${row.productId}`)
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (row.productId) onNavigate(`/product/${row.productId}`);
+                                }}
                               />
                             ) : (
                               <div className="orders-item-thumb-fallback" aria-hidden="true">
@@ -814,9 +1443,10 @@ export default function AccountPage({
                             <button
                               type="button"
                               className="orders-item-title-btn"
-                              onClick={() =>
-                                row.productId && onNavigate(`/product/${row.productId}`)
-                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenOrderDetails(row);
+                              }}
                             >
                               {row.title}
                             </button>
@@ -841,7 +1471,10 @@ export default function AccountPage({
                               <strong>{statusCopy.headline}</strong>
                             </div>
                             <p className="orders-status-sub">{statusCopy.subtitle}</p>
-                            <div className="orders-card-links-row">
+                            <div
+                              className="orders-card-links-row"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <button
                                 type="button"
                                 className="orders-track-link-btn"
@@ -865,13 +1498,9 @@ export default function AccountPage({
                               <button
                                 type="button"
                                 className="orders-detail-toggle-btn"
-                                onClick={() =>
-                                  setExpandedOrderKey((prev) =>
-                                    prev === row.rowKey ? null : row.rowKey
-                                  )
-                                }
+                                onClick={() => handleOpenOrderDetails(row)}
                               >
-                                {expandedOrderKey === row.rowKey ? 'Hide Details' : 'View Details'}
+                                Price &amp; Order Details
                               </button>
                             </div>
                           </div>

@@ -1169,6 +1169,11 @@ export const storeService = {
           shipping: Number(o.shipping_charge || 0),
           shippingAddress: o.shipping_address || '',
           billingAddress: o.billing_address || '',
+          courierPartner: o.courier_partner || 'WeaveNest Express',
+          trackingNumber: o.tracking_number || '',
+          currentLocation: o.current_location || '',
+          estimatedDelivery: o.estimated_delivery || '',
+          trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),
             title: i.product?.product_name || `Product #${i.product_id}`,
@@ -1506,6 +1511,11 @@ export const storeService = {
           shipping: Number(o.shipping_charge || 0),
           shippingAddress: o.shipping_address || '',
           billingAddress: o.billing_address || '',
+          courierPartner: o.courier_partner || 'WeaveNest Express',
+          trackingNumber: o.tracking_number || '',
+          currentLocation: o.current_location || '',
+          estimatedDelivery: o.estimated_delivery || '',
+          trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),
             title: i.product?.product_name || `Product #${i.product_id}`,
