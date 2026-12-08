@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { storeService } from '../../services/storeService';
 import AdminDataTable from './AdminDataTable';
+import AdminModal from './AdminModal';
 import { EditIcon, TrashIcon } from '../Icons';
 
 const ORDER_STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
@@ -240,19 +241,18 @@ export default function AdminOrders() {
         </p>
       )}
 
-      {trackingOrder && (
-        <form className="admin-crud-form" onSubmit={handleSaveTracking}>
-          <div className="admin-crud-form-head">
-            <h3>Update Shipment Tracking &bull; {trackingOrder.order_number}</h3>
-            <button
-              type="button"
-              className="btn-link-underline"
-              onClick={() => setTrackingOrder(null)}
-            >
-              Close
-            </button>
-          </div>
-          <div className="admin-form-grid">
+      <AdminModal
+        open={Boolean(trackingOrder)}
+        title={
+          trackingOrder
+            ? `Update Shipment Tracking • ${trackingOrder.order_number}`
+            : 'Update Shipment Tracking'
+        }
+        onClose={() => setTrackingOrder(null)}
+      >
+        {trackingOrder && (
+          <form className="admin-crud-form is-in-modal" onSubmit={handleSaveTracking}>
+            <div className="admin-form-grid">
             <div className="auth-field">
               <label htmlFor="trk-status">Order Status</label>
               <select
@@ -337,7 +337,8 @@ export default function AdminOrders() {
             </button>
           </div>
         </form>
-      )}
+        )}
+      </AdminModal>
 
       {loading ? (
         <p className="admin-loading-note">Loading orders...</p>

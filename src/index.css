@@ -3298,6 +3298,100 @@ textarea:focus-visible {
   margin-bottom: 1rem;
 }
 
+.admin-crud-form.is-in-modal {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 0;
+}
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(24, 12, 6, 0.58);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3.5rem 1rem 1.5rem;
+  overflow-y: auto;
+}
+
+.admin-modal-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100vh - 5rem);
+  background: var(--bg-cream);
+  border: 1px solid var(--rule-warm);
+  border-radius: 8px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: adminModalIn 0.16s ease-out;
+}
+
+.admin-modal-card.is-wide {
+  max-width: 820px;
+}
+
+@keyframes adminModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.admin-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  background: var(--bg-espresso);
+  color: var(--text-cream);
+  border-bottom: 1px solid var(--bg-espresso-dark);
+}
+
+.admin-modal-head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
+  font-weight: 600;
+  color: var(--text-cream);
+}
+
+.admin-modal-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  border: 1px solid rgba(250, 243, 232, 0.28);
+  background: transparent;
+  color: var(--text-cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.admin-modal-close-btn:hover {
+  background: rgba(250, 243, 232, 0.14);
+}
+
+.admin-modal-body {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+}
+
+.admin-modal-img-preview {
+  margin-top: 0.45rem;
+}
+
 .admin-crud-form-head {
   display: flex;
   align-items: center;

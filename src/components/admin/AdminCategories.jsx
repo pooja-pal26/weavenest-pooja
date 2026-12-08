@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { storeService } from '../../services/storeService';
 import { resolveMediaUrl } from '../../services/apiClient';
 import AdminDataTable from './AdminDataTable';
+import AdminModal from './AdminModal';
 import { EditIcon, TrashIcon } from '../Icons';
 
 const INITIAL_FORM = {
@@ -26,7 +27,10 @@ export default function AdminCategories({ createTrigger = 0 }) {
     setError('');
     try {
       const list = await storeService.fetchAdminCategories();
-      setCategories(list);
+      const sorted = [...list].sort(
+        (a, b) => Number(b.category_id || 0) - Number(a.category_id || 0)
+      );
+      setCategories(sorted);
     } catch (err) {
       setError(err?.message || 'Failed to load categories.');
     } finally {
@@ -208,22 +212,20 @@ export default function AdminCategories({ createTrigger = 0 }) {
         </p>
       )}
 
-      {formOpen && (
-        <form className="admin-crud-form" onSubmit={handleFormSubmit}>
-          <div className="admin-crud-form-head">
-            <h3>{editingId ? 'Edit Category' : 'Add Category'}</h3>
-            <button
-              type="button"
-              className="btn-link-underline"
-              onClick={() => {
-                setFormOpen(false);
-                setEditingId(null);
-              }}
-            >
-              Close
-            </button>
-          </div>
-
+      <AdminModal
+        open={formOpen}
+        title={editingId ? 'Edit Category' : 'Add Category'}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingId(null);
+        }}
+      >
+        <form className="admin-crud-form is-in-modal" onSubmit={handleFormSubmit}>
+          {error && (
+            <p className="auth-error-msg admin-error-box" role="alert">
+              {error}
+            </p>
+          )}
           <div className="admin-form-grid">
             <div className="auth-field">
               <label htmlFor="cat-name">Category Name *</label>
@@ -251,6 +253,15 @@ export default function AdminCategories({ createTrigger = 0 }) {
                   <input type="file" accept="image/*" hidden onChange={handlePicUpload} />
                 </label>
               </div>
+              {form.image_url && (
+                <div className="admin-modal-img-preview">
+                  <img
+                    src={resolveMediaUrl(form.image_url)}
+                    alt={form.category_name || 'Category preview'}
+                    className="admin-table-thumb"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="auth-field admin-field-full">
@@ -280,7 +291,7 @@ export default function AdminCategories({ createTrigger = 0 }) {
             </button>
           </div>
         </form>
-      )}
+      </AdminModal>
 
       {loading ? (
         <p className="admin-loading-note">Loading categories...</p>

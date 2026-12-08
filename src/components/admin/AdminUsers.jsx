@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { isAdminUser, storeService } from '../../services/storeService';
 import AdminDataTable from './AdminDataTable';
+import AdminModal from './AdminModal';
 import { EditIcon, TrashIcon } from '../Icons';
 
 const INITIAL_FORM = {
@@ -204,22 +205,15 @@ export default function AdminUsers({ currentUser, createTrigger = 0 }) {
         </p>
       )}
 
-      {formOpen && (
-        <form className="admin-crud-form" onSubmit={handleFormSubmit}>
-          <div className="admin-crud-form-head">
-            <h3>{editingId ? 'Edit User' : 'Add User'}</h3>
-            <button
-              type="button"
-              className="btn-link-underline"
-              onClick={() => {
-                setFormOpen(false);
-                setEditingId(null);
-              }}
-            >
-              Close
-            </button>
-          </div>
-
+      <AdminModal
+        open={formOpen}
+        title={editingId ? 'Edit User' : 'Add User'}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingId(null);
+        }}
+      >
+        <form className="admin-crud-form is-in-modal" onSubmit={handleFormSubmit}>
           <div className="admin-form-grid">
             <div className="auth-field">
               <label htmlFor="usr-name">Full Name *</label>
@@ -292,7 +286,7 @@ export default function AdminUsers({ currentUser, createTrigger = 0 }) {
             </button>
           </div>
         </form>
-      )}
+      </AdminModal>
 
       {loading ? (
         <p className="admin-loading-note">Loading users...</p>
