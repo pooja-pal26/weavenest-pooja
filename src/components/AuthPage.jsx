@@ -135,18 +135,7 @@ export default function AuthPage({
           confirmPassword,
           phone: phone.trim(),
         });
-        if (createdUser && !createdUser.isEmailVerified) {
-          setPendingUser(createdUser);
-          setDevCode(createdUser.devVerificationCode || '');
-          setOtpDigits(['', '', '', '', '', '']);
-          setResendTimer(30);
-          setInfoMsg(
-            createdUser.emailDispatched
-              ? `We have sent a 6-digit verification OTP to ${cleanEmail}.`
-              : `Enter the 6-digit verification code sent for ${cleanEmail}.`
-          );
-          setMode('verify');
-        } else if (createdUser && onCompleteAuth) {
+        if (createdUser && onCompleteAuth) {
           onCompleteAuth(createdUser, `Welcome to The Weavenest, ${createdUser.name}.`);
         }
       } else {
@@ -274,18 +263,16 @@ export default function AuthPage({
                   : 'Welcome back'}
               </h2>
               <p className="auth-brand-copy">
-                {mode === 'verify'
-                  ? 'Verify your email once to protect your account, unlock order updates, and speed up checkout.'
-                  : mode === 'register'
-                  ? 'Create your account with verified email security to save shipping addresses and track orders.'
-                  : 'Sign in to access your saved weaves, verified addresses, and order history.'}
+                {mode === 'register'
+                  ? 'Create your account to save shipping addresses and track orders.'
+                  : 'Sign in to access your saved weaves, saved addresses, and order history.'}
               </p>
             </div>
 
             <ul className="auth-perks-list">
               <li>
                 <ShieldCheckIcon size={16} />
-                <span>Verified Email &amp; Order Alerts</span>
+                <span>Order Updates &amp; Alerts</span>
               </li>
               <li>
                 <LockIcon size={16} />
@@ -355,20 +342,6 @@ export default function AuthPage({
                 >
                   Create Account
                 </button>
-              </div>
-            )}
-
-            {isRegistrationFlow && (
-              <div className="auth-stepper" aria-label="Registration steps">
-                <div className={`auth-step-item ${mode === 'verify' ? 'is-done' : 'is-active'}`}>
-                  <span className="auth-step-dot">{mode === 'verify' ? '✓' : '1'}</span>
-                  <span>Account Details</span>
-                </div>
-                <span className="auth-step-line" />
-                <div className={`auth-step-item ${mode === 'verify' ? 'is-active' : ''}`}>
-                  <span className="auth-step-dot">2</span>
-                  <span>Email Verification</span>
-                </div>
               </div>
             )}
 
@@ -622,11 +595,6 @@ export default function AuthPage({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
-                  {mode === 'register' && (
-                    <span className="auth-field-hint">
-                      A 6-digit verification OTP will be sent to this email in Step 2.
-                    </span>
-                  )}
                 </div>
 
                 <div className="auth-field">
@@ -714,10 +682,10 @@ export default function AuthPage({
                     {loading
                       ? mode === 'login'
                         ? 'Signing In...'
-                        : 'Sending Verification OTP...'
+                        : 'Creating Account...'
                       : mode === 'login'
                       ? 'Sign In & Continue'
-                      : 'Create Account & Verify Email'}
+                      : 'Create Account'}
                   </span>
                   <ArrowRightIcon size={15} />
                 </button>

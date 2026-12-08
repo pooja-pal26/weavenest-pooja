@@ -1184,21 +1184,6 @@ export default function AccountPage({
               <div className="account-field-block">
                 <div className="account-section-head-row">
                   <h2>Email Address</h2>
-                  {currentUser.isEmailVerified ? (
-                    <span className="account-verify-badge is-verified">Verified</span>
-                  ) : (
-                    <span className="account-verify-badge is-unverified">
-                      Unverified
-                      <button
-                        type="button"
-                        className="account-verify-trigger"
-                        disabled={verifyBusy}
-                        onClick={handleStartVerifyEmail}
-                      >
-                        {verifyBusy ? 'Sending...' : 'Verify Now'}
-                      </button>
-                    </span>
-                  )}
                 </div>
 
                 <div className="account-readonly-row">
@@ -1215,40 +1200,6 @@ export default function AccountPage({
                     />
                   </div>
                 </div>
-
-                {!currentUser.isEmailVerified && verifyingEmail && (
-                  <form className="account-verify-box" onSubmit={handleConfirmVerifyEmail}>
-                    <div>
-                      <strong>Verify {currentUser.email}</strong>
-                      {verifyDevCode && (
-                        <p className="account-verify-dev-hint">
-                          Dev preview code: <strong>{verifyDevCode}</strong>
-                        </p>
-                      )}
-                    </div>
-                    <div className="account-verify-controls">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        placeholder="6-digit OTP"
-                        value={otpInput}
-                        onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
-                      />
-                      <button type="submit" className="btn-primary-espresso" disabled={verifyBusy}>
-                        {verifyBusy ? 'Checking...' : 'Confirm'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-link-underline"
-                        disabled={verifyBusy}
-                        onClick={handleStartVerifyEmail}
-                      >
-                        Resend
-                      </button>
-                    </div>
-                  </form>
-                )}
               </div>
 
               <div className="account-field-block">

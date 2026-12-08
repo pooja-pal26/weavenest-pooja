@@ -1428,18 +1428,12 @@ export function CheckoutPage({
         password: regForm.password,
         confirmPassword: regForm.confirmPassword,
       });
-      if (created && !created.isEmailVerified) {
-        setPendingInlineUser(created);
-        setInlineDevCode(created.devVerificationCode || '');
-        setInlineOtp('');
-        setInlineOtpInfo(
-          created.emailDispatched
-            ? `6-digit verification code sent to ${cleanEmail}.`
-            : `Enter the 6-digit verification code for ${cleanEmail}.`
-        );
-      } else if (created) {
+      if (created) {
         await onCompleteInlineAuth?.(created, `Welcome, ${created.name}!`);
         setShowInlineRegister(false);
+        setPendingInlineUser(null);
+        setInlineDevCode('');
+        setInlineOtp('');
       }
     } catch (err) {
       setInlineAuthError(err?.message || 'Registration failed.');
@@ -1666,8 +1660,7 @@ export function CheckoutPage({
     setSubmitError('');
 
     if (!currentUser || showInlineRegister) {
-      const msg =
-        'Please complete Sign In / Account Registration & Email Verification in Step 1 above.';
+      const msg = 'Please complete Sign In / Account Registration in Step 1 above.';
       setInlineAuthError((prev) => prev || msg);
       setSubmitError(msg);
       shippingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2165,9 +2158,7 @@ export function CheckoutPage({
                           />
                         </div>
                         <div className="address-field full-span">
-                          <label htmlFor="chk-reg-email">
-                            Email Address * (6-digit OTP verification required)
-                          </label>
+                          <label htmlFor="chk-reg-email">Email Address *</label>
                           <input
                             id="chk-reg-email"
                             type="email"
@@ -2234,36 +2225,21 @@ export function CheckoutPage({
                         disabled={inlineAuthBusy}
                       >
                         {inlineAuthBusy
-                          ? 'Sending Verification Code...'
-                          : 'Continue & Verify Email'}
+                          ? 'Creating Account...'
+                          : 'Create Account & Continue'}
                       </button>
                     </form>
                   )}
                 </div>
               ) : (
                 <>
-                  {/* Flipkart / Myntra Style Account & Email Verification Strip inside Step 1 */}
+                  {/* Account Strip inside Step 1 */}
                   <div className="checkout-account-strip">
                     <div className="checkout-account-info">
-                      <span className="checkout-account-kicker">VERIFIED CUSTOMER ACCOUNT</span>
+                      <span className="checkout-account-kicker">CUSTOMER ACCOUNT</span>
                       <div className="checkout-account-identity">
                         <strong>{currentUser.name}</strong>
                         <span>{currentUser.email}</span>
-                        {currentUser.isEmailVerified ? (
-                          <span className="account-verify-badge is-verified">✓ Email Verified</span>
-                        ) : (
-                          <span className="account-verify-badge is-unverified">
-                            Email Unverified
-                            <button
-                              type="button"
-                              className="account-verify-trigger"
-                              disabled={accountVerifyBusy}
-                              onClick={handleTriggerAccountVerify}
-                            >
-                              {accountVerifyBusy ? 'Sending...' : 'Verify Email'}
-                            </button>
-                          </span>
-                        )}
                       </div>
                       {passSuccess && (
                         <span className="auth-password-status is-valid">{passSuccess}</span>
@@ -2294,51 +2270,6 @@ export function CheckoutPage({
                       </button>
                     </div>
                   </div>
-
-                  {!currentUser.isEmailVerified && showAccountVerify && (
-                    <form className="checkout-inline-otp-form" onSubmit={handleConfirmAccountOtp}>
-                      {accountDevCode && (
-                        <div className="auth-dev-code-banner">
-                          <span>
-                            Verification code (SMTP off): <strong>{accountDevCode}</strong>
-                          </span>
-                          <button
-                            type="button"
-                            className="auth-fill-otp-btn"
-                            onClick={() => setAccountOtp(accountDevCode)}
-                          >
-                            Auto-fill
-                          </button>
-                        </div>
-                      )}
-                      <div className="checkout-otp-inline-row">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          placeholder="6-digit OTP"
-                          value={accountOtp}
-                          onChange={(e) => setAccountOtp(e.target.value.replace(/\D/g, ''))}
-                        />
-                        <button
-                          type="submit"
-                          className="btn-primary-espresso"
-                          disabled={accountVerifyBusy}
-                        >
-                          {accountVerifyBusy ? 'Verifying...' : 'Confirm Email OTP'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-link-underline"
-                          disabled={accountVerifyBusy}
-                          onClick={handleTriggerAccountVerify}
-                        >
-                          Resend OTP
-                        </button>
-                      </div>
-                      {accountVerifyError && <p className="form-error-msg">{accountVerifyError}</p>}
-                    </form>
-                  )}
 
                   {showChangePassword && (
                     <form className="address-form-panel checkout-password-panel" onSubmit={handleUpdatePasswordSubmit}>
