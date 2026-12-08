@@ -32,7 +32,7 @@ export default function AdminPage({
   onLogout,
   onStorefrontConfigUpdated,
 }) {
-  const [activeSection, setActiveSection] = useState('categories');
+  const [activeSection, setActiveSection] = useState('home');
   const [rawProfile, setRawProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [createTrigger, setCreateTrigger] = useState(0);

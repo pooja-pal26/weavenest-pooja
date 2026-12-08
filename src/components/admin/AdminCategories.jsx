@@ -211,7 +211,7 @@ export default function AdminCategories({ createTrigger = 0 }) {
       {formOpen && (
         <form className="admin-crud-form" onSubmit={handleFormSubmit}>
           <div className="admin-crud-form-head">
-            <h3>{editingId ? 'Edit Main Category' : 'Add Main Category'}</h3>
+            <h3>{editingId ? 'Edit Category' : 'Add Category'}</h3>
             <button
               type="button"
               className="btn-link-underline"

@@ -327,7 +327,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
             </div>
 
             <div className="auth-field">
-              <label htmlFor="prod-cat">Main Category *</label>
+              <label htmlFor="prod-cat">Category *</label>
               <select
                 id="prod-cat"
                 className="admin-select-input"
