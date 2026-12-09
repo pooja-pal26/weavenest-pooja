@@ -20,6 +20,69 @@ import {
 
 const ITEMS_PER_PAGE = 6;
 
+const OCCASION_CATEGORY_PRESETS = {
+  wedding: [
+    { label: 'Mother', value: 'Mother' },
+    { label: 'Sister/Bhabhi', value: 'Sister/Bhabhi' },
+    { label: 'Relatives', value: 'Relatives' },
+  ],
+  festive: [
+    { label: 'Mother', value: 'Mother' },
+    { label: 'Sister/Bhabhi', value: 'Sister/Bhabhi' },
+    { label: 'Relatives', value: 'Relatives' },
+  ],
+  everyday: [
+    { label: 'Chicken Lehenga', value: 'Chicken Lehenga' },
+    { label: 'Suit set', value: 'Suit set' },
+    { label: 'Duppatta', value: 'Duppatta' },
+    { label: 'Parsi Suit Salwar', value: 'Parsi Suit Salwar' },
+  ],
+};
+
+function getOccasionPresetKey(collectionConfig) {
+  const occ = String(collectionConfig?.occasion || '').trim().toLowerCase();
+  const title = String(collectionConfig?.title || '').trim().toLowerCase();
+  if (occ === 'wedding' || title === "groom's family") return 'wedding';
+  if (occ === 'festive' || title === "bride's family") return 'festive';
+  if (occ === 'everyday' || title === "brother's engagement") return 'everyday';
+  return '';
+}
+
+function matchesCustomCategory(product, selectedCategory) {
+  if (!selectedCategory || selectedCategory === 'All') return true;
+  if (product.category === selectedCategory || product.collectionGroup === selectedCategory) {
+    return true;
+  }
+  const text = `${product.title || ''} ${product.subtitle || ''} ${product.category || ''} ${product.fabric || ''} ${product.weave || ''} ${product.description || ''}`.toLowerCase();
+  if (selectedCategory === 'Mother') {
+    return product.category === 'Silk Sarees' || product.category === 'Sarees';
+  }
+  if (selectedCategory === 'Sister/Bhabhi') {
+    return product.category === 'Suits & Sets' || product.category === 'Silk Sarees';
+  }
+  if (selectedCategory === 'Relatives') {
+    return product.category === 'Sarees' || product.category === 'Cotton';
+  }
+  if (selectedCategory === 'Chicken Lehenga') {
+    return text.includes('chikankari') || text.includes('lehenga') || text.includes('lehenga');
+  }
+  if (selectedCategory === 'Suit set') {
+    return product.category === 'Suits & Sets' || text.includes('suit');
+  }
+  if (selectedCategory === 'Duppatta') {
+    return text.includes('dupatta') || text.includes('duppatta') || text.includes('stole') || text.includes('drape');
+  }
+  if (selectedCategory === 'Parsi Suit Salwar') {
+    return (
+      text.includes('pharsi') ||
+      text.includes('salwar') ||
+      text.includes('salvar') ||
+      product.category === 'Suits & Sets'
+    );
+  }
+  return false;
+}
+
 export function CollectionPage({
   products = [],
   collectionConfig,
@@ -72,6 +135,8 @@ export function CollectionPage({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [products]);
 
+  const occasionPresetKey = getOccasionPresetKey(collectionConfig);
+
   const categoryCounts = useMemo(() => {
     const counts = { All: products.length };
     products.forEach((p) => {
@@ -80,6 +145,29 @@ export function CollectionPage({
     });
     return counts;
   }, [products]);
+
+  const categoryOptions = useMemo(() => {
+    const presetList = occasionPresetKey ? OCCASION_CATEGORY_PRESETS[occasionPresetKey] : null;
+    if (presetList) {
+      const scoped = selectedOccasion
+        ? products.filter((p) => p.occasions.includes(selectedOccasion))
+        : products;
+      return [
+        { label: 'All Pieces', value: 'All', count: scoped.length },
+        ...presetList.map((item) => ({
+          ...item,
+          count: scoped.filter((p) => matchesCustomCategory(p, item.value)).length,
+        })),
+      ];
+    }
+    return [
+      { label: 'All Pieces', value: 'All', count: categoryCounts.All || 0 },
+      { label: 'Sarees', value: 'Sarees', count: categoryCounts.Sarees || 0 },
+      { label: 'Silk Sarees', value: 'Silk Sarees', count: categoryCounts['Silk Sarees'] || 0 },
+      { label: 'Suits & Sets', value: 'Suits & Sets', count: categoryCounts['Suits & Sets'] || 0 },
+      { label: 'Cotton', value: 'Cotton', count: categoryCounts.Cotton || 0 },
+    ];
+  }, [occasionPresetKey, products, selectedOccasion, categoryCounts]);
 
   const filteredProducts = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
@@ -91,7 +179,11 @@ export function CollectionPage({
       }
 
       if (selectedCategory && selectedCategory !== 'All') {
-        if (p.category !== selectedCategory && p.collectionGroup !== selectedCategory) {
+        if (occasionPresetKey) {
+          if (!matchesCustomCategory(p, selectedCategory)) {
+            return false;
+          }
+        } else if (p.category !== selectedCategory && p.collectionGroup !== selectedCategory) {
           return false;
         }
       }
@@ -138,6 +230,7 @@ export function CollectionPage({
     searchQuery,
     selectedCategory,
     selectedOccasion,
+    occasionPresetKey,
     selectedBrands,
     selectedFabrics,
     selectedColor,
@@ -197,13 +290,7 @@ export function CollectionPage({
 
       <div className="filter-group">
         <h4>Category</h4>
-        {[
-          { label: 'All Pieces', value: 'All', count: categoryCounts.All || 0 },
-          { label: 'Sarees', value: 'Sarees', count: categoryCounts.Sarees || 0 },
-          { label: 'Silk Sarees', value: 'Silk Sarees', count: categoryCounts['Silk Sarees'] || 0 },
-          { label: 'Suits & Sets', value: 'Suits & Sets', count: categoryCounts['Suits & Sets'] || 0 },
-          { label: 'Cotton', value: 'Cotton', count: categoryCounts.Cotton || 0 },
-        ].map((cat) => (
+        {categoryOptions.map((cat) => (
           <label key={cat.value} className="filter-radio-row">
             <input
               type="radio"
@@ -789,6 +876,7 @@ export function CheckoutPage({
   onUpdateAddress,
   onDeleteAddress,
   onPlaceOrder,
+  onVerifyRazorpayOrder,
   onInlineLogin,
   onInlineRegister,
   onCompleteInlineAuth,
@@ -908,6 +996,7 @@ export function CheckoutPage({
   const [savingQuickUpi, setSavingQuickUpi] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatusLabel, setSubmitStatusLabel] = useState('');
   const [formError, setFormError] = useState('');
   const [billingError, setBillingError] = useState('');
   const [submitError, setSubmitError] = useState('');
@@ -1712,19 +1801,67 @@ export function CheckoutPage({
       return;
     }
 
+    const isCodPayment = /cod|cash\s*on\s*delivery/i.test(String(paymentMethod || ''));
+
     setIsSubmitting(true);
+    setSubmitStatusLabel(isCodPayment ? 'Placing Order...' : 'Initializing Razorpay...');
     try {
-      const order = await onPlaceOrder({
-        items,
-        address: orderAddress,
-        billingAddress: resolvedBilling,
-        paymentMethod,
-      });
-      setPlacedOrder(order);
+      if (isCodPayment) {
+        const order = await onPlaceOrder({
+          items,
+          address: orderAddress,
+          billingAddress: resolvedBilling,
+          paymentMethod,
+        });
+        setPlacedOrder(order);
+      } else {
+        const rzpOrder = await storeService.createRazorpayOrder({
+          items,
+          paymentMethod,
+        });
+
+        setSubmitStatusLabel('Awaiting Payment in Razorpay...');
+        const rzpResponse = await storeService.openRazorpayCheckout({
+          key: rzpOrder.key_id,
+          amount: rzpOrder.amount,
+          currency: rzpOrder.currency || 'INR',
+          name: 'The WeaveNest',
+          description:
+            items.length === 1
+              ? items[0].title
+              : `${items.length} Handcrafted Weaves`,
+          order_id: rzpOrder.razorpay_order_id,
+          prefill: {
+            name: orderAddress.name || currentUser?.name || '',
+            email: currentUser?.email || '',
+            contact: orderAddress.phone || currentUser?.phone || '',
+          },
+          notes: {
+            shipping_city: orderAddress.city || '',
+            payment_option: paymentMethod || 'Razorpay',
+          },
+          theme: {
+            color: '#3a1c10',
+          },
+        });
+
+        setSubmitStatusLabel('Verifying Payment...');
+        const verifiedOrder = await onVerifyRazorpayOrder({
+          razorpay_order_id: rzpResponse.razorpay_order_id,
+          razorpay_payment_id: rzpResponse.razorpay_payment_id,
+          razorpay_signature: rzpResponse.razorpay_signature,
+          items,
+          address: orderAddress,
+          billingAddress: resolvedBilling,
+          paymentMethod,
+        });
+        setPlacedOrder(verifiedOrder);
+      }
     } catch (err) {
-      setSubmitError(err?.message || 'Order placement failed. Please verify your cart and try again.');
+      setSubmitError(err?.message || 'Payment or order placement failed. Please try again.');
     } finally {
       setIsSubmitting(false);
+      setSubmitStatusLabel('');
     }
   };
 
@@ -1746,6 +1883,12 @@ export function CheckoutPage({
               </strong>{' '}
               via {placedOrder.paymentMethod}.
             </p>
+            {placedOrder.razorpayPaymentId && (
+              <div className="checkout-payment-badge">
+                <span>Payment Verified &bull; PAID</span>
+                <span>Razorpay ID: {placedOrder.razorpayPaymentId}</span>
+              </div>
+            )}
             <div className="checkout-confirm-addresses">
               <div>
                 <strong>Shipping Address</strong>
@@ -2966,8 +3109,10 @@ export function CheckoutPage({
                 {!currentUser
                   ? 'Sign In & Place Order'
                   : isSubmitting
-                  ? 'Placing Order...'
-                  : 'Place Order'}
+                  ? submitStatusLabel || 'Processing...'
+                  : /cod|cash\s*on\s*delivery/i.test(String(paymentMethod || ''))
+                  ? 'Place Order (Cash on Delivery)'
+                  : `Pay ${currency}${toPriceNumber(total).toLocaleString('en-IN')} via Razorpay`}
               </span>
               <ArrowRightIcon size={15} />
             </button>

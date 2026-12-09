@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { storeService } from '../services/storeService';
+import { getProductRoute, storeService } from '../services/storeService';
 import InvoiceModal from './InvoiceModal';
 import { buildInvoiceDataFromOrder } from '../utils/invoiceGenerator';
 import {
@@ -388,7 +388,7 @@ export default function OrderTrackingPage({
                             src={item.image}
                             alt={item.title}
                             className="track-item-thumb"
-                            onClick={() => item.id && onNavigate(`/product/${item.id}`)}
+                            onClick={() => item.id && onNavigate(getProductRoute(item))}
                           />
                         ) : (
                           <div className="track-item-thumb-fallback" aria-hidden="true">

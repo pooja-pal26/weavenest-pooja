@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { isAdminUser } from '../services/storeService';
+import { getProductRoute, isAdminUser } from '../services/storeService';
 import weavenestLogo from '../assets/weavenest-logo.png';
 import {
   SearchIcon,
@@ -498,7 +498,7 @@ export default function Header({
                   onClick={() => {
                     setSearchOpen(false);
                     setLocalQuery('');
-                    handleRouteNav(`/product/${item.id}`);
+                    handleRouteNav(getProductRoute(item));
                   }}
                 >
                   <img src={item.image} alt={item.title} className="header-search-suggestion-thumb" />

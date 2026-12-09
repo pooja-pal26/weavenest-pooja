@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { isAdminUser, storeService } from '../services/storeService';
+import { getProductRoute, isAdminUser, storeService } from '../services/storeService';
 import InvoiceModal from './InvoiceModal';
 import { buildInvoiceDataFromOrder } from '../utils/invoiceGenerator';
 import {
@@ -902,7 +902,12 @@ export default function AccountPage({
                         className="order-detail-title-btn"
                         onClick={() =>
                           selectedOrderRow.productId &&
-                          onNavigate(`/product/${selectedOrderRow.productId}`)
+                          onNavigate(
+                            getProductRoute({
+                              id: selectedOrderRow.productId,
+                              title: selectedOrderRow.title,
+                            })
+                          )
                         }
                       >
                         {selectedOrderRow.title}
@@ -935,7 +940,12 @@ export default function AccountPage({
                             className="order-detail-thumb-img"
                             onClick={() =>
                               selectedOrderRow.productId &&
-                              onNavigate(`/product/${selectedOrderRow.productId}`)
+                              onNavigate(
+                                getProductRoute({
+                                  id: selectedOrderRow.productId,
+                                  title: selectedOrderRow.title,
+                                })
+                              )
                             }
                           />
                         ))
@@ -1516,7 +1526,11 @@ export default function AccountPage({
                                 className="orders-item-thumb"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (row.productId) onNavigate(`/product/${row.productId}`);
+                                  if (row.productId) {
+                                    onNavigate(
+                                      getProductRoute({ id: row.productId, title: row.title })
+                                    );
+                                  }
                                 }}
                               />
                             ) : (

@@ -10,6 +10,16 @@ export default function HeroSection({
   onExploreCollection,
   onDiscoverStory,
 }) {
+  const preparedSlides = React.useMemo(
+    () =>
+      (slides || []).map((s) =>
+        s?.mediaUrl?.includes('slider-festive-showcase.webp') && !s.durationMs
+          ? { ...s, durationMs: 14000 }
+          : s
+      ),
+    [slides]
+  );
+
   const [isMuted, setIsMuted] = useState(true);
   const {
     activeIndex,
@@ -21,7 +31,7 @@ export default function HeroSection({
     goPrev,
     setVideoRef,
     handleVideoEnded,
-  } = useInfiniteMediaSlider(slides, { imageDurationMs: SLIDE_INTERVAL_MS });
+  } = useInfiniteMediaSlider(preparedSlides, { imageDurationMs: SLIDE_INTERVAL_MS });
 
   const isVideoSlide = currentSlide?.mediaType === 'video';
   const nextIndex = totalSlides > 0 ? (activeIndex + 1) % totalSlides : 0;
@@ -48,7 +58,7 @@ export default function HeroSection({
     >
       {/* Dynamic Infinite Background Media Layer (Video + Images from Backend API) */}
       <div className="hero-media-layer">
-        {slides.map((slide, idx) => {
+        {preparedSlides.map((slide, idx) => {
           const isCurrent = idx === activeIndex;
           const isPrev = idx === prevIndex && idx !== activeIndex;
           const isInitialCurrent = isCurrent && prevIndex === activeIndex;
@@ -89,6 +99,11 @@ export default function HeroSection({
                   src={slide.mediaUrl || slide.thumbnailUrl}
                   alt={slide.title || 'WeaveNest showcase'}
                   className="hero-slide-media hero-slide-img"
+                  style={
+                    slide.mediaUrl?.includes('slider-festive-showcase.webp')
+                      ? { objectPosition: 'center 48%' }
+                      : undefined
+                  }
                   loading={isNearActive ? 'eager' : 'lazy'}
                 />
               )}
@@ -140,7 +155,7 @@ export default function HeroSection({
       {totalSlides > 1 && (
         <div className="container hero-stage-bar">
           <div className="hero-stage-dots" role="tablist" aria-label="Hero showcase slides">
-            {slides.map((slide, idx) => {
+            {preparedSlides.map((slide, idx) => {
               const isActive = idx === activeIndex;
               const isSlideVideo = slide.mediaType === 'video';
               const duration = slide.durationMs || SLIDE_INTERVAL_MS;

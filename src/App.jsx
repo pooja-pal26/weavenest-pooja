@@ -24,7 +24,13 @@ import AuthPage from './components/AuthPage';
 import AdminPage from './components/admin/AdminPage';
 import AccountPage from './components/AccountPage';
 import OrderTrackingPage from './components/OrderTrackingPage';
-import { EMPTY_CART_SUMMARY, isAdminUser, storeService } from './services/storeService';
+import {
+  EMPTY_CART_SUMMARY,
+  getProductRoute,
+  isAdminUser,
+  storeService,
+  toProductSlug,
+} from './services/storeService';
 import { toQuantityNumber } from './utils/pricing';
 
 function normalizeRoutePath(rawPath) {
@@ -170,6 +176,32 @@ export default function App() {
       clearTimeout(safetyTimer);
     };
   }, []);
+
+  // Normalize numeric /product/:id URLs to clean product name slugs
+  useEffect(() => {
+    if (!route.startsWith('/product/') || catalogProducts.length === 0) return;
+    const rawSlug = route.replace('/product/', '');
+    let decodedSlug = rawSlug;
+    try {
+      decodedSlug = decodeURIComponent(rawSlug);
+    } catch {
+      decodedSlug = rawSlug;
+    }
+    const slugLower = decodedSlug.toLowerCase();
+    const matched = catalogProducts.find(
+      (p) =>
+        String(p.slug || '').toLowerCase() === slugLower ||
+        toProductSlug(p.title).toLowerCase() === slugLower ||
+        String(p.id) === decodedSlug
+    );
+    if (matched) {
+      const targetRoute = getProductRoute(matched);
+      if (targetRoute !== route) {
+        window.history.replaceState(null, '', targetRoute);
+        setRoute(targetRoute);
+      }
+    }
+  }, [route, catalogProducts]);
 
   // User Wishlist Sync when signed in
   useEffect(() => {
@@ -549,6 +581,16 @@ export default function App() {
     return order;
   };
 
+  const handleVerifyRazorpayOrder = async (paymentPayload) => {
+    const userId = currentUser?.user_id || currentUser?.id;
+    const order = await storeService.verifyRazorpayPayment({ ...paymentPayload, userId });
+    setOrders(storeService.getOrders());
+    setBagItems([]);
+    setCartSummary(EMPTY_CART_SUMMARY);
+    showToast(`Payment successful! Order ${order.id} confirmed.`);
+    return order;
+  };
+
   const totalBagCount = useMemo(
     () =>
       cartSummary?.totalCount ??
@@ -582,7 +624,7 @@ export default function App() {
             products={featuredProducts.length > 0 ? featuredProducts : catalogProducts.slice(0, 8)}
             wishlistIds={wishlistIds}
             onToggleWishlist={handleToggleWishlist}
-            onOpenProduct={(prod) => navigate(`/product/${prod.id}`)}
+            onOpenProduct={(prod) => navigate(getProductRoute(prod))}
             onAddToBag={(prod) => handleAddToBag(prod, 1)}
             onViewAll={() =>
               navigateCollection({
@@ -618,8 +660,20 @@ export default function App() {
     }
 
     if (route.startsWith('/product/')) {
-      const slug = route.replace('/product/', '');
-      const found = catalogProducts.find((p) => String(p.id) === slug || p.slug === slug);
+      const rawSlug = route.replace('/product/', '');
+      let decodedSlug = rawSlug;
+      try {
+        decodedSlug = decodeURIComponent(rawSlug);
+      } catch {
+        decodedSlug = rawSlug;
+      }
+      const slugLower = decodedSlug.toLowerCase();
+      const found = catalogProducts.find(
+        (p) =>
+          String(p.slug || '').toLowerCase() === slugLower ||
+          toProductSlug(p.title).toLowerCase() === slugLower ||
+          String(p.id) === decodedSlug
+      );
       if (!found) {
         return <NotFoundPage onGoHome={() => navigate('/')} />;
       }
@@ -631,7 +685,7 @@ export default function App() {
           onToggleWishlist={handleToggleWishlist}
           onAddToBag={handleAddToBag}
           onBuyNow={handleBuyNow}
-          onSelectProduct={(prod) => navigate(`/product/${prod.id}`)}
+          onSelectProduct={(prod) => navigate(getProductRoute(prod))}
           onSelectBrand={(brandName) =>
             navigateCollection({
               category: 'All',
@@ -676,6 +730,7 @@ export default function App() {
           onUpdateAddress={handleUpdateAddress}
           onDeleteAddress={handleDeleteAddress}
           onPlaceOrder={handlePlaceOrder}
+          onVerifyRazorpayOrder={handleVerifyRazorpayOrder}
           onInlineLogin={handleInlineCheckoutLogin}
           onInlineRegister={handleRegister}
           onCompleteInlineAuth={handleCompleteInlineCheckoutAuth}

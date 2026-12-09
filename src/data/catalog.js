@@ -22,6 +22,7 @@ export const COLOR_SWATCHES = [
   { name: 'Sage', hex: '#6c7c71' },
   { name: 'Teal', hex: '#0f6b6e' },
   { name: 'Emerald', hex: '#145a3e' },
+  { name: 'Royal Blue', hex: '#145374' },
   { name: 'Ivory', hex: '#efe7d9' },
 ];
 

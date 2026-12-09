@@ -95,6 +95,25 @@ function normalizeSiteConfig(item) {
   };
 }
 
+export function toProductSlug(titleOrName) {
+  return String(titleOrName || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function getProductRoute(productOrItem) {
+  if (!productOrItem) return '/';
+  const slug =
+    productOrItem.slug ||
+    toProductSlug(productOrItem.title || productOrItem.product_name) ||
+    productOrItem.id ||
+    productOrItem.product_id;
+  return `/product/${encodeURIComponent(String(slug || ''))}`;
+}
+
 function normalizeProduct(bp) {
   if (!bp) return null;
   const priceNum = toPriceNumber(bp.discount_price ?? bp.price ?? bp.base_price);
@@ -116,6 +135,7 @@ function normalizeProduct(bp) {
 
   return {
     id: String(bp.product_id),
+    slug: toProductSlug(bp.product_name) || String(bp.product_id),
     title: bp.product_name,
     subtitle: bp.subtitle || (bp.description ? bp.description.slice(0, 60) : 'Handcrafted heritage weave'),
     description: bp.description || '',
@@ -1185,6 +1205,8 @@ export const storeService = {
           trackingNumber: o.tracking_number || '',
           currentLocation: o.current_location || '',
           estimatedDelivery: o.estimated_delivery || '',
+          razorpayOrderId: o.razorpay_order_id || '',
+          razorpayPaymentId: o.razorpay_payment_id || '',
           trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),
@@ -1204,7 +1226,7 @@ export const storeService = {
     return this.getOrders();
   },
 
-  async placeOrder({ userId, items, address, billingAddress, paymentMethod }) {
+  _buildOrderRequestPayload({ userId, items, address, billingAddress, paymentMethod }) {
     if (!userId) {
       throw new Error('Please sign in to place your order.');
     }
@@ -1234,9 +1256,10 @@ export const storeService = {
       address?.address_id ||
       (/^[1-9]\d*$/.test(String(address?.id || '')) ? Number(address.id) : null);
 
-    const res = await apiRequest('/orders', {
-      method: 'POST',
-      body: JSON.stringify({
+    return {
+      safeItems,
+      resolvedBilling,
+      body: {
         user_id: parseInt(userId, 10),
         items: backendItems,
         shipping_address: shippingStr,
@@ -1251,19 +1274,19 @@ export const storeService = {
             : null,
         billing_address: billingStr,
         payment_method: paymentMethod || undefined,
-      }),
-    });
+      },
+    };
+  },
 
-    if (!res || !res.success || !res.data) {
-      throw new Error(res?.message || 'Could not place your order.');
-    }
-
-    const backendOrder = res.data;
-    const order = {
+  _mapPlacedOrder(backendOrder, { safeItems, address, resolvedBilling }) {
+    return {
       id: backendOrder.order_number,
       orderId: backendOrder.order_id,
       createdAt: backendOrder.created_at || new Date().toISOString(),
       status: backendOrder.order_status,
+      paymentStatus: backendOrder.payment_status || 'pending',
+      razorpayOrderId: backendOrder.razorpay_order_id || '',
+      razorpayPaymentId: backendOrder.razorpay_payment_id || '',
       items: safeItems,
       address,
       shippingAddressId: backendOrder.shipping_address_id || address?.address_id || null,
@@ -1283,7 +1306,154 @@ export const storeService = {
       shipping: toPriceNumber(backendOrder.shipping_charge),
       total: toPriceNumber(backendOrder.total_amount),
     };
+  },
 
+  async placeOrder({ userId, items, address, billingAddress, paymentMethod }) {
+    const { safeItems, resolvedBilling, body } = this._buildOrderRequestPayload({
+      userId,
+      items,
+      address,
+      billingAddress,
+      paymentMethod,
+    });
+
+    const res = await apiRequest('/orders', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.message || 'Could not place your order.');
+    }
+
+    const order = this._mapPlacedOrder(res.data, { safeItems, address, resolvedBilling });
+    await this.fetchOrders(userId);
+    return order;
+  },
+
+  loadRazorpayScript() {
+    if (typeof window === 'undefined') {
+      return Promise.reject(new Error('Razorpay Checkout requires a browser window.'));
+    }
+    if (window.Razorpay) {
+      return Promise.resolve(window.Razorpay);
+    }
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src*="checkout.razorpay.com/v1/checkout.js"]');
+      if (existing) {
+        existing.addEventListener('load', () =>
+          window.Razorpay ? resolve(window.Razorpay) : reject(new Error('Razorpay failed to load.'))
+        );
+        existing.addEventListener('error', () => reject(new Error('Could not load Razorpay SDK.')));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () =>
+        window.Razorpay ? resolve(window.Razorpay) : reject(new Error('Razorpay failed to load.'));
+      script.onerror = () => reject(new Error('Could not load Razorpay SDK.'));
+      document.body.appendChild(script);
+    });
+  },
+
+  async createRazorpayOrder({ items, paymentMethod }) {
+    const safeItems = Array.isArray(items) ? items : [];
+    const backendItems = safeItems
+      .map((i) => ({
+        product_id: parseInt(i.id || i.product_id, 10),
+        quantity: toQuantityNumber(i.qty ?? i.quantity, 1),
+      }))
+      .filter((i) => !Number.isNaN(i.product_id));
+
+    if (backendItems.length === 0) {
+      throw new Error('Your cart is empty.');
+    }
+
+    const res = await apiRequest('/checkout/razorpay/create-order', {
+      method: 'POST',
+      body: JSON.stringify({
+        items: backendItems,
+        payment_method: paymentMethod || 'Razorpay',
+      }),
+    });
+
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.message || 'Could not initialize Razorpay order.');
+    }
+    return res.data;
+  },
+
+  openRazorpayCheckout(options) {
+    return this.loadRazorpayScript().then(
+      (RazorpayConstructor) =>
+        new Promise((resolve, reject) => {
+          let settled = false;
+          const rzp = new RazorpayConstructor({
+            ...options,
+            handler: (response) => {
+              if (settled) return;
+              settled = true;
+              resolve(response);
+            },
+            modal: {
+              ...(options.modal || {}),
+              ondismiss: () => {
+                if (settled) return;
+                settled = true;
+                reject(new Error('Payment was cancelled before completion. No order was placed.'));
+              },
+            },
+          });
+
+          rzp.on('payment.failed', (failureRes) => {
+            if (settled) return;
+            settled = true;
+            const errDesc =
+              failureRes?.error?.description ||
+              failureRes?.error?.reason ||
+              'Payment failed. Please try again.';
+            reject(new Error(errDesc));
+          });
+
+          rzp.open();
+        })
+    );
+  },
+
+  async verifyRazorpayPayment({
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
+    userId,
+    items,
+    address,
+    billingAddress,
+    paymentMethod,
+  }) {
+    const { safeItems, resolvedBilling, body } = this._buildOrderRequestPayload({
+      userId,
+      items,
+      address,
+      billingAddress,
+      paymentMethod,
+    });
+
+    const res = await apiRequest('/checkout/razorpay/verify-and-place-order', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...body,
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+      }),
+    });
+
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.message || 'Payment verification failed.');
+    }
+
+    const order = this._mapPlacedOrder(res.data, { safeItems, address, resolvedBilling });
     await this.fetchOrders(userId);
     return order;
   },
@@ -1527,6 +1697,8 @@ export const storeService = {
           trackingNumber: o.tracking_number || '',
           currentLocation: o.current_location || '',
           estimatedDelivery: o.estimated_delivery || '',
+          razorpayOrderId: o.razorpay_order_id || '',
+          razorpayPaymentId: o.razorpay_payment_id || '',
           trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),

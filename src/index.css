@@ -2878,7 +2878,7 @@ textarea:focus-visible {
   background: var(--bg-espresso-dark);
   color: var(--text-cream);
   padding: 0.65rem 1.25rem;
-  margin-bottom: 0.65rem;
+  margin-bottom: 3px;
   border-bottom: 1px solid rgba(212, 168, 83, 0.35);
 }
 
@@ -3643,10 +3643,10 @@ textarea:focus-visible {
   .hero-gradient-overlay {
     background: linear-gradient(
       90deg,
-      rgba(15, 7, 4, 0.42) 0%,
-      rgba(15, 7, 4, 0.22) 28%,
-      rgba(15, 7, 4, 0.06) 50%,
-      transparent 68%
+      rgba(15, 7, 4, 0.52) 0%,
+      rgba(15, 7, 4, 0.28) 34%,
+      rgba(15, 7, 4, 0.08) 56%,
+      transparent 74%
     );
   }
 
@@ -4230,8 +4230,8 @@ textarea:focus-visible {
 }
 
 .hero-slide-img {
-  transform: scale(1.06);
-  transition: transform 4.4s ease-out;
+  transform: scale(1.03);
+  transition: transform 6.5s ease-out;
 }
 
 .hero-slide-frame.is-open .hero-slide-img {
@@ -7850,6 +7850,22 @@ textarea:focus-visible {
   justify-content: center;
   gap: 0.85rem;
   margin-top: 0.5rem;
+}
+
+.checkout-payment-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0.25rem auto 0.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: #e6f4ea;
+  border: 1px solid #b7dfc4;
+  color: #1d6b39;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 /* ===========================
