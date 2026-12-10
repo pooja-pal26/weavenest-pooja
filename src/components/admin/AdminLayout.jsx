@@ -12,14 +12,14 @@ function SidebarIcon({ id }) {
   if (id === 'occasions') {
     return <svg {...props}><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" /><path d="m3 12 9 4.5 9-4.5" /><path d="m3 16.5 9 4.5 9-4.5" /></svg>;
   }
-  if (id === 'brands') {
-    return <svg {...props}><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z" /><circle cx="7" cy="7" r="1.2" fill="currentColor" /></svg>;
-  }
   if (id === 'products') {
     return <svg {...props}><path d="M6 7h12l1 13H5L6 7Z" /><path d="M9 7V5a3 3 0 0 1 6 0v2" /></svg>;
   }
   if (id === 'orders') {
     return <svg {...props}><circle cx="9" cy="20" r="1.5" /><circle cx="17" cy="20" r="1.5" /><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 8H7" /></svg>;
+  }
+  if (id === 'payments') {
+    return <svg {...props}><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M7 15h3" /></svg>;
   }
   if (id === 'users') {
     return <svg {...props}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1-3.5 3.7-5 7-5s6 1.5 7 5" /></svg>;

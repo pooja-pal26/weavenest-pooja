@@ -222,6 +222,46 @@ textarea:focus-visible {
   position: relative;
 }
 
+.nav-dropdown-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nav-dropdown-label-btn {
+  padding-right: 2px;
+}
+
+.nav-dropdown-caret-btn {
+  padding: 8px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-accordion-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.mobile-accordion-label-btn {
+  flex: 1;
+  text-align: left;
+  padding: 12px 0;
+  font-size: 15px;
+  color: var(--text-espresso);
+}
+
+.mobile-accordion-caret-btn {
+  padding: 12px 8px;
+  color: var(--text-espresso);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .nav-link {
   display: inline-flex;
   align-items: center;
@@ -805,10 +845,11 @@ textarea:focus-visible {
 }
 
 /* ===========================
-   4. SHOP BY OCCASION
+   4. Curated for Every Occasion
 =========================== */
 .occasion-section {
   padding: 34px 0 24px;
+  scroll-margin-top: 86px;
 }
 
 .section-heading-centered {
@@ -897,7 +938,7 @@ textarea:focus-visible {
 }
 
 /* ===========================
-   5. LOVED FOR THE DETAILS & PRODUCT CARDS
+   5. Discover Our Signature Weaves & PRODUCT CARDS
 =========================== */
 .products-section {
   padding: 16px 0 42px;
@@ -1530,52 +1571,114 @@ textarea:focus-visible {
 }
 
 .pdp-gallery-col {
-  display: flex;
-  flex-direction: column-reverse;
+  display: block;
+}
+
+.pdp-editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.pdp-thumbs-rail {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
+.pdp-editorial-grid.is-single {
+  grid-template-columns: 1fr;
 }
 
-.pdp-thumb-btn {
-  width: 60px;
-  height: 76px;
-  flex-shrink: 0;
-  border-radius: 2px;
-  overflow: hidden;
-  border: 1.5px solid transparent;
-  opacity: 0.72;
-}
-
-.pdp-thumb-btn.is-active {
-  border-color: var(--bg-espresso);
-  opacity: 1;
-}
-
-.pdp-thumb-btn img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
-.pdp-hero-frame {
+.pdp-editorial-card {
   position: relative;
-  aspect-ratio: 3 / 3.8;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 3.6;
   border-radius: 3px;
   overflow: hidden;
   background-color: #efe5d8;
+  cursor: zoom-in;
+  padding: 0;
+  border: none;
 }
 
-.pdp-hero-img {
+.pdp-editorial-card.is-hero-span {
+  grid-column: 1 / -1;
+  aspect-ratio: 4 / 3.6;
+}
+
+.pdp-editorial-grid.is-single .pdp-editorial-card {
+  aspect-ratio: 3 / 3.8;
+}
+
+.pdp-editorial-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center top;
+  object-position: center;
+  transition: transform 0.35s ease;
+}
+
+.pdp-editorial-card:hover .pdp-editorial-img {
+  transform: scale(1.03);
+}
+
+.pdp-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  background: rgba(24, 12, 7, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.pdp-lightbox-stage {
+  position: relative;
+  max-width: 92vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.pdp-lightbox-img {
+  max-width: 90vw;
+  max-height: 78vh;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.pdp-lightbox-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 250, 243, 0.92);
+  color: #3a1c10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pdp-lightbox-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  color: #faf3e8;
+  font-size: 13px;
+}
+
+.pdp-lightbox-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(250, 243, 232, 0.35);
+  background: rgba(58, 28, 16, 0.65);
+  color: #faf3e8;
+  font-size: 16px;
+  cursor: pointer;
 }
 
 .pdp-badge {
@@ -2350,6 +2453,17 @@ textarea:focus-visible {
   border-radius: 4px;
   aspect-ratio: 4 / 3;
   object-fit: cover;
+}
+
+.about-story-media.is-portrait {
+  max-width: 440px;
+  width: 100%;
+  justify-self: center;
+}
+
+.about-story-media.is-portrait img {
+  aspect-ratio: 3 / 4;
+  object-position: center 20%;
 }
 
 .about-pillars-strip {
@@ -3864,27 +3978,18 @@ textarea:focus-visible {
   }
 
   .pdp-main-grid {
-    grid-template-columns: 1.05fr 1fr;
+    grid-template-columns: 1.15fr 0.9fr;
     gap: 32px;
+    align-items: start;
   }
 
-  .pdp-gallery-col {
-    flex-direction: row;
+  .pdp-editorial-grid {
+    gap: 12px;
   }
 
-  .pdp-thumbs-rail {
-    flex-direction: column;
-    overflow-y: auto;
-    width: 68px;
-  }
-
-  .pdp-thumb-btn {
-    width: 68px;
-    height: 86px;
-  }
-
-  .pdp-hero-frame {
-    flex: 1;
+  .pdp-wrapper:not(.is-modal-view) .pdp-info-col {
+    position: sticky;
+    top: 96px;
   }
 
   .pdp-related-grid {

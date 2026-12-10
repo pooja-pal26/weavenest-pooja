@@ -154,6 +154,12 @@ export default function InvoiceModal({ invoice, onClose }) {
                 {invoice.paymentMethod} ({invoice.paymentStatus})
               </span>
             </div>
+            {invoice.razorpayPaymentId && (
+              <div className="invoice-totals-row is-payment">
+                <span>Transaction ID</span>
+                <span>{invoice.razorpayPaymentId}</span>
+              </div>
+            )}
           </div>
 
           <p className="invoice-sheet-footer">

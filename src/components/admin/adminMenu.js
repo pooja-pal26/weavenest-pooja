@@ -3,10 +3,10 @@ export const ADMIN_MENU_ITEMS = [
 
   { id: 'categories', group: 'Catalog', label: 'Category', title: 'Categories', endpoint: '/api/categories', stepLabel: 'Ready' },
   { id: 'occasions', group: 'Catalog', label: 'Subcategory', title: 'Occasions / Subcategories', endpoint: '/api/occasions', stepLabel: 'Ready' },
-  { id: 'brands', group: 'Catalog', label: 'Brand', title: 'Brands', endpoint: '/api/brands', stepLabel: 'Ready' },
   { id: 'products', group: 'Catalog', label: 'Product', title: 'Products & Sarees', endpoint: '/api/products & /api/upload', stepLabel: 'Ready' },
 
   { id: 'orders', group: 'Sales & Users', label: 'Orders', title: 'Checkout & Orders', endpoint: '/api/orders', stepLabel: 'Ready' },
+  { id: 'payments', group: 'Sales & Users', label: 'Payments', title: 'Payment History & Transactions', endpoint: '/api/checkout/payments', stepLabel: 'Ready' },
   { id: 'users', group: 'Sales & Users', label: 'Users', title: 'Registered Users', endpoint: '/api/users', stepLabel: 'Ready' },
   { id: 'newsletters', group: 'Sales & Users', label: 'Newsletters', title: 'Newsletter Subscribers', endpoint: '/api/newsletter', stepLabel: 'Ready' },
 

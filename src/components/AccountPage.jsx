@@ -222,6 +222,10 @@ export default function AccountPage({
           statusBucket: classifyOrderStatus(ord.status),
           paymentMethod: ord.paymentMethod || 'cod',
           paymentStatus: ord.paymentStatus || 'pending',
+          razorpayOrderId: ord.razorpayOrderId || '',
+          razorpayPaymentId: ord.razorpayPaymentId || '',
+          paidAt: ord.paidAt || '',
+          paymentDetails: ord.paymentDetails || null,
           subtotal: Number(ord.subtotal || ord.total || 0),
           shipping: Number(ord.shipping || 0),
           discount: Number(ord.discount || 0),
@@ -1319,7 +1323,12 @@ export default function AccountPage({
                         <span>Paid By</span>
                         <span className="order-paid-by-method">
                           <WalletIcon size={15} />
-                          <span>{formatPaymentMethodLabel(selectedOrderRow.paymentMethod)}</span>
+                          <span>
+                            {formatPaymentMethodLabel(selectedOrderRow.paymentMethod)}
+                            {selectedOrderRow.razorpayPaymentId
+                              ? ` • ID: ${selectedOrderRow.razorpayPaymentId}`
+                              : ''}
+                          </span>
                         </span>
                       </div>
                     </div>

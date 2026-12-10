@@ -91,6 +91,8 @@ export function buildInvoiceDataFromOrder(orderLike, currentUser = null) {
     orderDate: orderLike?.order_date || orderLike?.createdAt || new Date().toISOString(),
     paymentMethod: formatPaymentMethodLabel(orderLike?.paymentMethod || orderLike?.payment_method),
     paymentStatus: String(orderLike?.paymentStatus || orderLike?.payment_status || 'paid').toUpperCase(),
+    razorpayPaymentId: orderLike?.razorpay_payment_id || orderLike?.razorpayPaymentId || '',
+    razorpayOrderId: orderLike?.razorpay_order_id || orderLike?.razorpayOrderId || '',
     seller: {
       name: orderLike?.seller?.name || orderLike?.brandName || 'The WeaveNest Atelier',
       address: orderLike?.seller?.address || 'Varanasi Handloom Cluster, Uttar Pradesh, India',
@@ -218,6 +220,7 @@ export function generateInvoiceHtml(invoice) {
       ${invoice.totals.discount > 0 ? `<div class="inv-totals-row" style="color:#1f7a3e;"><span>Discount</span><span>-${fmtInr(invoice.totals.discount)}</span></div>` : ''}
       <div class="inv-totals-row inv-totals-grand"><span>Grand Total</span><span>${fmtInr(invoice.totals.totalAmount)}</span></div>
       <div class="inv-totals-row" style="color:#6e5344;font-size:12px;"><span>Payment</span><span>${escapeHtml(invoice.paymentMethod)} (${escapeHtml(invoice.paymentStatus)})</span></div>
+      ${invoice.razorpayPaymentId ? `<div class="inv-totals-row" style="color:#6e5344;font-size:11px;"><span>Transaction ID</span><span>${escapeHtml(invoice.razorpayPaymentId)}</span></div>` : ''}
     </div>
     <div class="inv-foot">This is a computer-generated invoice for your delivered WeaveNest order.</div>
   </div>

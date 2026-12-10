@@ -114,12 +114,26 @@ export default function AdminOrders() {
       key: 'order_number',
       label: 'Order',
       sortable: true,
-      render: (row) => (
-        <div>
-          <strong>{row.order_number}</strong>
-          <div className="admin-cell-sub">{row.payment_method || 'COD'}</div>
-        </div>
-      ),
+      render: (row) => {
+        const payMeta = row.payment_details || row.payments?.[0] || null;
+        const payChannel = payMeta?.gateway_method
+          ? String(payMeta.gateway_method).toUpperCase()
+          : '';
+        return (
+          <div>
+            <strong>{row.order_number}</strong>
+            <div className="admin-cell-sub">
+              {row.payment_method || 'COD'}
+              {payChannel ? ` (${payChannel})` : ''}
+            </div>
+            {row.razorpay_payment_id && (
+              <div className="admin-cell-sub" title={`Razorpay Order: ${row.razorpay_order_id || ''}`}>
+                Pay ID: {row.razorpay_payment_id}
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'customer',
@@ -230,7 +244,7 @@ export default function AdminOrders() {
   const tableRows = orders.map((o) => ({
     ...o,
     id: o.order_id,
-    customer_search: `${o.user?.full_name || ''} ${o.user?.email || ''} ${o.shipping_address || ''}`,
+    customer_search: `${o.user?.full_name || ''} ${o.user?.email || ''} ${o.shipping_address || ''} ${o.razorpay_payment_id || ''} ${o.razorpay_order_id || ''}`,
   }));
 
   return (

@@ -8,7 +8,7 @@ export default function OccasionSection({ occasions = [], onSelectOccasion }) {
         <div className="section-heading-centered">
           <span className="heading-rule" aria-hidden="true" />
           <h2 id="occasion-heading" className="section-title-serif">
-            Shop by occasion
+            Curated for Every Occasion
           </h2>
           <span className="heading-rule" aria-hidden="true" />
         </div>

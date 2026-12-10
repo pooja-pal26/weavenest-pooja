@@ -9,7 +9,6 @@ const INITIAL_FORM = {
   product_name: '',
   subtitle: '',
   category_id: '',
-  brand_id: '',
   sku: '',
   price: '',
   discount_price: '',
@@ -29,7 +28,6 @@ const INITIAL_FORM = {
 export default function AdminProducts({ createTrigger = 0 }) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -42,14 +40,12 @@ export default function AdminProducts({ createTrigger = 0 }) {
     setLoading(true);
     setError('');
     try {
-      const [prodList, catList, brandList] = await Promise.all([
+      const [prodList, catList] = await Promise.all([
         storeService.fetchAdminProducts({ limit: 100 }),
         storeService.fetchAdminCategories(),
-        storeService.fetchAdminBrands(),
       ]);
       setProducts(prodList);
       setCategories(catList);
-      setBrands(brandList);
     } catch (err) {
       setError(err?.message || 'Failed to load products.');
     } finally {
@@ -81,7 +77,6 @@ export default function AdminProducts({ createTrigger = 0 }) {
       product_name: row.product_name || '',
       subtitle: row.subtitle || '',
       category_id: row.category_id ? String(row.category_id) : '',
-      brand_id: row.brand_id ? String(row.brand_id) : '',
       sku: row.sku || '',
       price: row.price ?? '',
       discount_price: row.discount_price ?? '',
@@ -168,7 +163,6 @@ export default function AdminProducts({ createTrigger = 0 }) {
         product_name: form.product_name.trim(),
         subtitle: form.subtitle.trim() || null,
         category_id: Number(form.category_id),
-        brand_id: form.brand_id ? Number(form.brand_id) : null,
         sku: form.sku.trim().toUpperCase(),
         price: Number(form.price),
         discount_price:
@@ -214,7 +208,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
         <div>
           <strong>{row.product_name}</strong>
           <div className="admin-cell-sub">
-            {row.brand?.brand_name || 'No Brand'} • {row.category?.category_name || 'Category'} • SKU: {row.sku}
+            {row.category?.category_name || 'Category'} • SKU: {row.sku}
           </div>
         </div>
       ),
@@ -333,23 +327,6 @@ export default function AdminProducts({ createTrigger = 0 }) {
                 {categories.map((cat) => (
                   <option key={cat.category_id} value={cat.category_id}>
                     {cat.category_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="auth-field">
-              <label htmlFor="prod-brand">Brand</label>
-              <select
-                id="prod-brand"
-                className="admin-select-input"
-                value={form.brand_id}
-                onChange={(e) => setForm((p) => ({ ...p, brand_id: e.target.value }))}
-              >
-                <option value="">Select Brand (Optional)</option>
-                {brands.map((b) => (
-                  <option key={b.brand_id} value={b.brand_id}>
-                    {b.brand_name}
                   </option>
                 ))}
               </select>
@@ -527,7 +504,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
         <AdminDataTable
           columns={columns}
           rows={products}
-          searchFields={['product_id', 'product_name', 'sku', 'brand.brand_name', 'category.category_name', 'fabric', 'color']}
+          searchFields={['product_id', 'product_name', 'sku', 'category.category_name', 'fabric', 'color']}
           emptyText="No data available in table"
         />
       )}

@@ -5,12 +5,14 @@ import occasionGiftingImg from '../assets/images/occasion-gifting-edit.webp';
 import heritageFabricBannerImg from '../assets/images/heritage-fabric-banner.webp';
 import aboutUrliBannerImg from '../assets/images/about-urli-banner.webp';
 import notFoundArchImg from '../assets/images/not-found-arch.webp';
+import royalBlueStoryImg from '../assets/images/product-royal-blue-banarasi-saree.webp';
 
 export const BRAND_ASSETS = {
   heritageFabricBannerImg,
   notFoundArchImg,
   aboutBannerImg: aboutUrliBannerImg,
   aboutStoryBoxImg: occasionGiftingImg,
+  aboutStoryPortraitImg: royalBlueStoryImg,
 };
 
 export const COLOR_SWATCHES = [

@@ -5,9 +5,9 @@ import AdminLayout from './AdminLayout';
 import AdminProfile from './AdminProfile';
 import AdminCategories from './AdminCategories';
 import AdminOccasions from './AdminOccasions';
-import AdminBrands from './AdminBrands';
 import AdminProducts from './AdminProducts';
 import AdminOrders from './AdminOrders';
+import AdminPayments from './AdminPayments';
 import AdminUsers from './AdminUsers';
 import AdminSliders from './AdminSliders';
 import AdminNewsletters from './AdminNewsletters';
@@ -18,7 +18,6 @@ import { LockIcon } from '../Icons';
 const CREATE_ENABLED_SECTIONS = new Set([
   'categories',
   'occasions',
-  'brands',
   'products',
   'sliders',
   'users',
@@ -133,9 +132,6 @@ export default function AdminPage({
     if (activeSection === 'occasions') {
       return <AdminOccasions createTrigger={createTrigger} />;
     }
-    if (activeSection === 'brands') {
-      return <AdminBrands createTrigger={createTrigger} />;
-    }
     if (activeSection === 'products') {
       return <AdminProducts createTrigger={createTrigger} />;
     }
@@ -150,6 +146,9 @@ export default function AdminPage({
     }
     if (activeSection === 'orders') {
       return <AdminOrders />;
+    }
+    if (activeSection === 'payments') {
+      return <AdminPayments />;
     }
     if (activeSection === 'users') {
       return <AdminUsers currentUser={currentUser} createTrigger={createTrigger} />;

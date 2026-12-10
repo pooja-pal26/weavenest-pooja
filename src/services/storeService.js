@@ -149,9 +149,6 @@ function normalizeProduct(bp) {
     reviewCount: Number(bp.review_count) || 24,
     badge: bp.badge || (bp.stock_quantity > 0 ? 'In Stock' : 'Sold Out'),
     productType: bp.product_type || defaultProductType,
-    brandId: bp.brand_id ? String(bp.brand_id) : (bp.brand?.brand_id ? String(bp.brand.brand_id) : ''),
-    brandName: bp.brand?.brand_name || '',
-    brandLogo: bp.brand?.logo_url ? resolveMediaUrl(bp.brand.logo_url) : '',
     sku: bp.sku || '',
     category: categoryName,
     collectionGroup: bp.collection_group || categoryName,
@@ -694,38 +691,6 @@ export const storeService = {
     return uploadImageFile(file);
   },
 
-  async fetchAdminBrands() {
-    const res = await apiRequest('/brands');
-    return Array.isArray(res?.data) ? res.data : [];
-  },
-
-  async createBrand(payload) {
-    const res = await apiRequest('/brands', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return res?.data || null;
-  },
-
-  async updateBrand(id, payload) {
-    const res = await apiRequest(`/brands/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-    return res?.data || null;
-  },
-
-  async toggleBrandStatus(id) {
-    const res = await apiRequest(`/brands/${id}/status`, {
-      method: 'PATCH',
-    });
-    return res?.data || null;
-  },
-
-  async deleteBrand(id) {
-    return apiRequest(`/brands/${id}`, { method: 'DELETE' });
-  },
-
   async fetchAdminProducts({ limit = 100 } = {}) {
     const res = await apiRequest(`/products?limit=${limit}&sort=featured`);
     return Array.isArray(res?.data) ? res.data : [];
@@ -760,6 +725,13 @@ export const storeService = {
 
   async fetchAdminOrders({ limit = 100 } = {}) {
     const res = await apiRequest(`/orders?limit=${limit}`);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async fetchAdminPayments({ limit = 200, status } = {}) {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (status) params.set('status', String(status));
+    const res = await apiRequest(`/checkout/payments?${params.toString()}`);
     return Array.isArray(res?.data) ? res.data : [];
   },
 
@@ -1207,6 +1179,10 @@ export const storeService = {
           estimatedDelivery: o.estimated_delivery || '',
           razorpayOrderId: o.razorpay_order_id || '',
           razorpayPaymentId: o.razorpay_payment_id || '',
+          razorpaySignature: o.razorpay_signature || '',
+          paidAt: o.paid_at || o.payments?.[0]?.paid_at || '',
+          paymentDetails: o.payment_details || o.payments?.[0] || null,
+          payments: Array.isArray(o.payments) ? o.payments : [],
           trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),
@@ -1287,6 +1263,10 @@ export const storeService = {
       paymentStatus: backendOrder.payment_status || 'pending',
       razorpayOrderId: backendOrder.razorpay_order_id || '',
       razorpayPaymentId: backendOrder.razorpay_payment_id || '',
+      razorpaySignature: backendOrder.razorpay_signature || '',
+      paidAt: backendOrder.paid_at || backendOrder.payments?.[0]?.paid_at || '',
+      paymentDetails: backendOrder.payment_details || backendOrder.payments?.[0] || null,
+      payments: Array.isArray(backendOrder.payments) ? backendOrder.payments : [],
       items: safeItems,
       address,
       shippingAddressId: backendOrder.shipping_address_id || address?.address_id || null,
@@ -1384,7 +1364,18 @@ export const storeService = {
     return res.data;
   },
 
-  openRazorpayCheckout(options) {
+  async recordRazorpayFailure(payload) {
+    try {
+      await apiRequest('/checkout/razorpay/record-failure', {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      });
+    } catch {
+      // Non-blocking audit log for failed payment attempt
+    }
+  },
+
+  openRazorpayCheckout(options, auditMeta = null) {
     return this.loadRazorpayScript().then(
       (RazorpayConstructor) =>
         new Promise((resolve, reject) => {
@@ -1409,9 +1400,21 @@ export const storeService = {
           rzp.on('payment.failed', (failureRes) => {
             if (settled) return;
             settled = true;
+            const errObj = failureRes?.error || {};
+            this.recordRazorpayFailure({
+              razorpay_order_id: errObj?.metadata?.order_id || options?.order_id || null,
+              razorpay_payment_id: errObj?.metadata?.payment_id || null,
+              user_id: auditMeta?.userId || null,
+              payment_method: auditMeta?.paymentMethod || null,
+              amount: auditMeta?.amountInr ?? (options?.amount ? Number(options.amount) / 100 : 0),
+              currency: options?.currency || 'INR',
+              error_code: errObj?.code || null,
+              error_description: errObj?.description || errObj?.reason || null,
+              gateway_response: failureRes || null,
+            });
             const errDesc =
-              failureRes?.error?.description ||
-              failureRes?.error?.reason ||
+              errObj?.description ||
+              errObj?.reason ||
               'Payment failed. Please try again.';
             reject(new Error(errDesc));
           });
@@ -1699,6 +1702,10 @@ export const storeService = {
           estimatedDelivery: o.estimated_delivery || '',
           razorpayOrderId: o.razorpay_order_id || '',
           razorpayPaymentId: o.razorpay_payment_id || '',
+          razorpaySignature: o.razorpay_signature || '',
+          paidAt: o.paid_at || o.payments?.[0]?.paid_at || '',
+          paymentDetails: o.payment_details || o.payments?.[0] || null,
+          payments: Array.isArray(o.payments) ? o.payments : [],
           trackingHistory: Array.isArray(o.tracking_history) ? o.tracking_history : [],
           items: (o.items || []).map((i) => ({
             id: String(i.product_id),

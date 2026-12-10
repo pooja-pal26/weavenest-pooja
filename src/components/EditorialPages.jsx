@@ -60,10 +60,18 @@ export function AboutPage({ mode = 'story', onNavigate }) {
             </button>
           </div>
 
-          <div className="about-story-media">
+          <div className={`about-story-media ${mode === 'story' ? 'is-portrait' : ''}`}>
             <img
-              src={BRAND_ASSETS.aboutStoryBoxImg}
-              alt="Hand-folded silk saree inside a carved wooden keepsake box"
+              src={
+                mode === 'story'
+                  ? BRAND_ASSETS.aboutStoryPortraitImg
+                  : BRAND_ASSETS.aboutStoryBoxImg
+              }
+              alt={
+                mode === 'story'
+                  ? 'Woman seated wearing a Royal Blue Banarasi silk saree with silver zari weave'
+                  : 'Hand-folded silk saree inside a carved wooden keepsake box'
+              }
             />
           </div>
         </div>

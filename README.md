@@ -13,7 +13,7 @@ A mobile-first React + Vite e-commerce frontend for **The Weavenest**, crafted w
 
 ## Pages & Features
 
-- **Homepage (`#/`)**: Announcement bar, sticky responsive header with category dropdowns, full-bleed editorial hero, *Shop by Occasion*, *Loved for the Details*, heritage brocade banner, and espresso footer.
+- **Homepage (`#/`)**: Announcement bar, sticky responsive header with category dropdowns, full-bleed editorial hero, *Curated for Every Occasion*, *Discover Our Signature Weaves*, heritage brocade banner, and espresso footer.
 - **Collections (`#/collections`)**: Collection hero banner, *Filter By* sidebar/drawer (Category, Price, Fabric, Colour swatches), sorting, and pagination.
 - **Product Detail Modal & Full Page (`#/product/:id`)**: Multi-angle gallery, star ratings, colour swatches, dynamic Size / Drape Finish / Gift Note options, quantity stepper, pincode delivery checker, trust badges, and *Description / Details / Shipping & Returns* tabs.
 - **Shopping Cart (`#/cart`) & Slide-Over Bag Drawer**: Quantity controls, item removal, free shipping threshold (`₹1,999`), and `Clear All`.

@@ -30,6 +30,7 @@ export default function Header({
   onSearchSubmit,
   onNavigate,
   onNavigateCollection,
+  onScrollToOccasions,
   onOpenBagDrawer,
   onLogout,
 }) {
@@ -89,6 +90,17 @@ export default function Header({
     onNavigateCollection(filterObj);
   };
 
+  const handleCoreCollectionsClick = () => {
+    setOpenDropdown(null);
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+    if (onScrollToOccasions) {
+      onScrollToOccasions();
+    } else {
+      document.getElementById('occasions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleRouteNav = (route) => {
     setOpenDropdown(null);
     setAccountMenuOpen(false);
@@ -115,7 +127,7 @@ export default function Header({
     if (q.length < 2) return [];
     return (products || [])
       .filter((p) =>
-        `${p.title} ${p.brandName || ''} ${p.subtitle} ${p.fabric} ${p.category} ${p.color} ${p.sku || ''}`
+        `${p.title} ${p.subtitle} ${p.fabric} ${p.category} ${p.color} ${p.sku || ''}`
           .toLowerCase()
           .includes(q)
       )
@@ -182,22 +194,40 @@ export default function Header({
         <nav className="desktop-nav" aria-label="Primary navigation">
           {navDropdowns.map((dropdown) => {
             const isOpen = openDropdown === dropdown.key;
+            const isCore =
+              dropdown.key === 'Sarees' || /core\s*collections/i.test(dropdown.label || '');
             return (
-              <div
-                key={dropdown.key}
-                className="nav-dropdown-wrapper"
-                onMouseEnter={() => setOpenDropdown(dropdown.key)}
-                onMouseLeave={() => setOpenDropdown(null)}
-              >
-                <button
-                  type="button"
-                  className={`nav-link nav-dropdown-btn ${isOpen ? 'is-active' : ''}`}
-                  aria-expanded={isOpen}
-                  onClick={() => handleCollectionNav(dropdown.defaultFilter)}
-                >
-                  <span>{dropdown.label}</span>
-                  <ChevronDownIcon size={12} />
-                </button>
+              <div key={dropdown.key} className="nav-dropdown-wrapper">
+                {isCore ? (
+                  <div className={`nav-dropdown-split ${isOpen ? 'is-active' : ''}`}>
+                    <button
+                      type="button"
+                      className="nav-link nav-dropdown-label-btn"
+                      onClick={handleCoreCollectionsClick}
+                    >
+                      <span>{dropdown.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`nav-link nav-dropdown-caret-btn ${isOpen ? 'is-active' : ''}`}
+                      aria-expanded={isOpen}
+                      aria-label={`Toggle ${dropdown.label} dropdown`}
+                      onClick={() => setOpenDropdown((prev) => (prev === dropdown.key ? null : dropdown.key))}
+                    >
+                      <ChevronDownIcon size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`nav-link nav-dropdown-btn ${isOpen ? 'is-active' : ''}`}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenDropdown((prev) => (prev === dropdown.key ? null : dropdown.key))}
+                  >
+                    <span>{dropdown.label}</span>
+                    <ChevronDownIcon size={12} />
+                  </button>
+                )}
                 {isOpen && (
                   <div className="nav-dropdown-panel" role="menu">
                     {(dropdown.items || []).map((item) => (
@@ -526,17 +556,40 @@ export default function Header({
 
             {navDropdowns.map((dropdown) => {
               const expanded = mobileAccordion === dropdown.key;
+              const isCore =
+                dropdown.key === 'Sarees' || /core\s*collections/i.test(dropdown.label || '');
               return (
                 <div key={dropdown.key} className="mobile-accordion-group">
-                  <button
-                    type="button"
-                    className="mobile-accordion-trigger"
-                    aria-expanded={expanded}
-                    onClick={() => setMobileAccordion(expanded ? null : dropdown.key)}
-                  >
-                    <span>{dropdown.label}</span>
-                    <ChevronDownIcon size={14} />
-                  </button>
+                  {isCore ? (
+                    <div className="mobile-accordion-split">
+                      <button
+                        type="button"
+                        className="mobile-accordion-label-btn"
+                        onClick={handleCoreCollectionsClick}
+                      >
+                        <span>{dropdown.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="mobile-accordion-caret-btn"
+                        aria-expanded={expanded}
+                        aria-label={`Toggle ${dropdown.label} menu`}
+                        onClick={() => setMobileAccordion(expanded ? null : dropdown.key)}
+                      >
+                        <ChevronDownIcon size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="mobile-accordion-trigger"
+                      aria-expanded={expanded}
+                      onClick={() => setMobileAccordion(expanded ? null : dropdown.key)}
+                    >
+                      <span>{dropdown.label}</span>
+                      <ChevronDownIcon size={14} />
+                    </button>
+                  )}
                   {expanded && (
                     <div className="mobile-accordion-items">
                       {(dropdown.items || []).map((item) => (

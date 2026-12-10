@@ -20,11 +20,10 @@ export function ProductDetailContent({
   onBuyNow,
   onSelectProduct,
   onOpenFullPage,
-  onSelectBrand,
   isModal = false,
 }) {
   const gallery = product.gallery?.length ? product.gallery : [product.image];
-  const [activeImage, setActiveImage] = useState(gallery[0]);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
   const [selectedOption, setSelectedOption] = useState(product.options?.[0] || 'Standard');
   const [activeTab, setActiveTab] = useState('Description');
   const [pincode, setPincode] = useState('');
@@ -34,8 +33,7 @@ export function ProductDetailContent({
   const [reviewsLoading, setReviewsLoading] = useState(false);
 
   useEffect(() => {
-    const nextGallery = product.gallery?.length ? product.gallery : [product.image];
-    setActiveImage(nextGallery[0]);
+    setLightboxIndex(null);
     setSelectedOption(product.options?.[0] || 'Standard');
     setActiveTab('Description');
     setPincodeResult(null);
@@ -55,6 +53,21 @@ export function ProductDetailContent({
       mounted = false;
     };
   }, [product]);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      if (e.key === 'ArrowRight' && gallery.length > 1) {
+        setLightboxIndex((prev) => (prev + 1) % gallery.length);
+      }
+      if (e.key === 'ArrowLeft' && gallery.length > 1) {
+        setLightboxIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, gallery.length]);
 
   const isWishlisted = wishlistIds.includes(product.id);
   const rawStock = product.stockQuantity ?? product.raw?.stock_quantity;
@@ -81,29 +94,87 @@ export function ProductDetailContent({
   return (
     <div className={`pdp-wrapper ${isModal ? 'is-modal-view' : ''}`}>
       <div className="pdp-main-grid">
-        {/* Left: Thumbnail rail (only when multiple same-product angles exist) + Hero Portrait */}
+        {/* Left: Editorial multi-image grid (2-col / hero + 2-col) with click-to-zoom lightbox */}
         <div className={`pdp-gallery-col ${gallery.length <= 1 ? 'is-single-image' : ''}`}>
-          {gallery.length > 1 && (
-            <div className="pdp-thumbs-rail" role="tablist" aria-label="Product angles">
-              {gallery.map((imgSrc, idx) => (
+          <div
+            className={`pdp-editorial-grid ${
+              gallery.length <= 1 ? 'is-single' : gallery.length % 2 === 1 ? 'has-hero-top' : ''
+            }`}
+          >
+            {gallery.map((imgSrc, idx) => {
+              const isHeroSpan =
+                gallery.length === 1 || (gallery.length >= 3 && gallery.length % 2 === 1 && idx === 0);
+              return (
                 <button
-                  key={`${product.id}-thumb-${idx}`}
+                  key={`${product.id}-gallery-${idx}`}
                   type="button"
-                  className={`pdp-thumb-btn ${activeImage === imgSrc ? 'is-active' : ''}`}
-                  onClick={() => setActiveImage(imgSrc)}
-                  aria-label={`View image ${idx + 1}`}
+                  className={`pdp-editorial-card ${isHeroSpan ? 'is-hero-span' : ''}`}
+                  onClick={() => setLightboxIndex(idx)}
+                  aria-label={`View ${product.title} photo ${idx + 1} full screen`}
                 >
-                  <img src={imgSrc} alt={`${product.title} preview ${idx + 1}`} />
+                  <img
+                    src={imgSrc}
+                    alt={idx === 0 ? product.alt : `${product.title} detail view ${idx + 1}`}
+                    className="pdp-editorial-img"
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                  />
+                  {idx === 0 && product.badge && <span className="pdp-badge">{product.badge}</span>}
                 </button>
-              ))}
-            </div>
-          )}
-
-          <div className="pdp-hero-frame">
-            <img src={activeImage} alt={product.alt} className="pdp-hero-img" />
-            {product.badge && <span className="pdp-badge">{product.badge}</span>}
+              );
+            })}
           </div>
         </div>
+
+        {lightboxIndex !== null && (
+          <div
+            className="pdp-lightbox-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${product.title} image preview`}
+            onClick={() => setLightboxIndex(null)}
+          >
+            <div className="pdp-lightbox-stage" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="pdp-lightbox-close"
+                aria-label="Close full image preview"
+                onClick={() => setLightboxIndex(null)}
+              >
+                <CloseIcon size={20} />
+              </button>
+              <img
+                src={gallery[lightboxIndex]}
+                alt={`${product.title} view ${lightboxIndex + 1}`}
+                className="pdp-lightbox-img"
+              />
+              {gallery.length > 1 && (
+                <div className="pdp-lightbox-nav">
+                  <button
+                    type="button"
+                    className="pdp-lightbox-arrow"
+                    aria-label="Previous image"
+                    onClick={() =>
+                      setLightboxIndex((prev) => (prev - 1 + gallery.length) % gallery.length)
+                    }
+                  >
+                    &#8592;
+                  </button>
+                  <span className="pdp-lightbox-counter">
+                    {lightboxIndex + 1} / {gallery.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="pdp-lightbox-arrow"
+                    aria-label="Next image"
+                    onClick={() => setLightboxIndex((prev) => (prev + 1) % gallery.length)}
+                  >
+                    &#8594;
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Right: Buy Box */}
         <div className="pdp-info-col">
@@ -121,24 +192,6 @@ export function ProductDetailContent({
               </button>
             )}
           </div>
-
-          {product.brandName && (
-            <div className="pdp-brand-row">
-              {onSelectBrand ? (
-                <button
-                  type="button"
-                  className="pdp-brand-link"
-                  onClick={() => onSelectBrand(product.brandName)}
-                >
-                  Brand: <strong>{product.brandName}</strong>
-                </button>
-              ) : (
-                <span className="pdp-brand-kicker">
-                  Brand: <strong>{product.brandName}</strong>
-                </span>
-              )}
-            </div>
-          )}
 
           <h2 className="pdp-title">{product.title}</h2>
 

@@ -99,7 +99,7 @@ export default function App() {
         if (mounted) {
           setCatalogProducts(liveProducts);
           const featured = liveProducts.filter((p) => p.isFeatured);
-          setFeaturedProducts((featured.length > 0 ? featured : liveProducts).slice(0, 8));
+          setFeaturedProducts(featured.length > 0 ? featured : liveProducts.slice(0, 8));
         }
       });
 
@@ -274,6 +274,26 @@ export default function App() {
     setRoute(clean);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const scrollToOccasions = useCallback(() => {
+    const scrollTarget = () => {
+      const el = document.getElementById('occasions');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+    if (route === '/') {
+      scrollTarget();
+      return;
+    }
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.pushState(null, '', '/');
+    }
+    setRoute('/');
+    setTimeout(() => {
+      requestAnimationFrame(scrollTarget);
+    }, 80);
+  }, [route]);
 
   const navigateCollection = useCallback(
     (config) => {
@@ -686,14 +706,6 @@ export default function App() {
           onAddToBag={handleAddToBag}
           onBuyNow={handleBuyNow}
           onSelectProduct={(prod) => navigate(getProductRoute(prod))}
-          onSelectBrand={(brandName) =>
-            navigateCollection({
-              category: 'All',
-              brand: brandName,
-              title: brandName,
-              subtitle: `Curated ${brandName} weaves and ensembles`,
-            })
-          }
         />
       );
     }
@@ -980,6 +992,7 @@ export default function App() {
         }}
         onNavigate={navigate}
         onNavigateCollection={navigateCollection}
+        onScrollToOccasions={scrollToOccasions}
         onOpenBagDrawer={() => setBagDrawerOpen(true)}
         onLogout={handleLogout}
       />

@@ -14,7 +14,7 @@ export default function ProductSection({
       <div className="container">
         <div className="section-heading-split">
           <h2 id="loved-heading" className="section-title-serif">
-            Loved for the details
+            Discover Our Signature Weaves
           </h2>
           <span className="heading-rule-flex" aria-hidden="true" />
           <div className="section-heading-right">
@@ -78,9 +78,6 @@ export default function ProductSection({
                 </div>
 
                 <div className="product-meta">
-                  {product.brandName && (
-                    <span className="product-brand-kicker">{product.brandName}</span>
-                  )}
                   <div className="product-title-row">
                     <h3 className="product-title">
                       <button

@@ -100,9 +100,6 @@ export function CollectionPage({
   const [selectedFabrics, setSelectedFabrics] = useState(
     collectionConfig?.fabric ? [collectionConfig.fabric] : []
   );
-  const [selectedBrands, setSelectedBrands] = useState(
-    collectionConfig?.brand ? [collectionConfig.brand] : []
-  );
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedOccasion, setSelectedOccasion] = useState(
     collectionConfig?.occasion || ''
@@ -115,25 +112,12 @@ export function CollectionPage({
   useEffect(() => {
     setSelectedCategory(collectionConfig?.category || 'All');
     setSelectedFabrics(collectionConfig?.fabric ? [collectionConfig.fabric] : []);
-    setSelectedBrands(collectionConfig?.brand ? [collectionConfig.brand] : []);
     setSelectedOccasion(collectionConfig?.occasion || '');
     setSelectedPrice('all');
     setSelectedColor('');
     setSelectedMinRating(0);
     setCurrentPage(1);
   }, [collectionConfig]);
-
-  const brandCounts = useMemo(() => {
-    const counts = new Map();
-    products.forEach((p) => {
-      if (p.brandName) {
-        counts.set(p.brandName, (counts.get(p.brandName) || 0) + 1);
-      }
-    });
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [products]);
 
   const occasionPresetKey = getOccasionPresetKey(collectionConfig);
 
@@ -174,7 +158,7 @@ export function CollectionPage({
 
     const list = products.filter((p) => {
       if (q) {
-        const hay = `${p.title} ${p.brandName || ''} ${p.subtitle} ${p.fabric} ${p.category} ${p.color} ${p.weave || ''} ${p.sku || ''}`.toLowerCase();
+        const hay = `${p.title} ${p.subtitle} ${p.fabric} ${p.category} ${p.color} ${p.weave || ''} ${p.sku || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -192,10 +176,6 @@ export function CollectionPage({
         return false;
       }
 
-      if (selectedBrands.length > 0 && !selectedBrands.includes(p.brandName)) {
-        return false;
-      }
-
       if (selectedFabrics.length > 0 && !selectedFabrics.includes(p.fabric)) {
         return false;
       }
@@ -206,7 +186,8 @@ export function CollectionPage({
 
       if (selectedPrice === '0-2000' && p.price > 2000) return false;
       if (selectedPrice === '2000-4000' && (p.price < 2000 || p.price > 4000)) return false;
-      if (selectedPrice === '4000+' && p.price < 4000) return false;
+      if (selectedPrice === '4000-45000' && (p.price < 4000 || p.price >= 45000)) return false;
+      if (selectedPrice === '45000-58000' && (p.price < 45000 || p.price > 58000)) return false;
       if (selectedMinRating > 0 && Number(p.rating || 0) < selectedMinRating) return false;
 
       return true;
@@ -231,7 +212,6 @@ export function CollectionPage({
     selectedCategory,
     selectedOccasion,
     occasionPresetKey,
-    selectedBrands,
     selectedFabrics,
     selectedColor,
     selectedPrice,
@@ -253,17 +233,9 @@ export function CollectionPage({
     );
   };
 
-  const toggleBrand = (brandName) => {
-    setCurrentPage(1);
-    setSelectedBrands((prev) =>
-      prev.includes(brandName) ? prev.filter((b) => b !== brandName) : [...prev, brandName]
-    );
-  };
-
   const resetAllFilters = () => {
     setSelectedCategory('All');
     setSelectedPrice('all');
-    setSelectedBrands([]);
     setSelectedFabrics([]);
     setSelectedColor('');
     setSelectedOccasion('');
@@ -314,7 +286,8 @@ export function CollectionPage({
           { label: 'All Prices', value: 'all' },
           { label: '₹0 – ₹2,000', value: '0-2000' },
           { label: '₹2,000 – ₹4,000', value: '2000-4000' },
-          { label: '₹4,000+', value: '4000+' },
+          { label: '₹4,000 – ₹45,000', value: '4000-45000' },
+          { label: '₹45,000 – ₹58,000', value: '45000-58000' },
         ].map((p) => (
           <label key={p.value} className="filter-radio-row">
             <input
@@ -330,24 +303,6 @@ export function CollectionPage({
           </label>
         ))}
       </div>
-
-      {brandCounts.length > 0 && (
-        <div className="filter-group">
-          <h4>Brand</h4>
-          {brandCounts.map((b) => (
-            <label key={b.name} className="filter-check-row">
-              <input
-                type="checkbox"
-                checked={selectedBrands.includes(b.name)}
-                onChange={() => toggleBrand(b.name)}
-              />
-              <span>
-                {b.name} ({b.count})
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
 
       <div className="filter-group">
         <h4>Fabric</h4>
@@ -456,7 +411,6 @@ export function CollectionPage({
 
           {(selectedCategory !== 'All' ||
             selectedPrice !== 'all' ||
-            selectedBrands.length > 0 ||
             selectedFabrics.length > 0 ||
             selectedColor ||
             selectedMinRating > 0 ||
@@ -480,16 +434,6 @@ export function CollectionPage({
                   {selectedCategory} &times;
                 </button>
               )}
-              {selectedBrands.map((brandName) => (
-                <button
-                  key={brandName}
-                  type="button"
-                  className="collection-chip"
-                  onClick={() => toggleBrand(brandName)}
-                >
-                  Brand: {brandName} &times;
-                </button>
-              ))}
               {selectedPrice !== 'all' && (
                 <button
                   type="button"
@@ -586,9 +530,6 @@ export function CollectionPage({
                     </div>
 
                     <div className="product-meta">
-                      {product.brandName && (
-                        <span className="product-brand-kicker">{product.brandName}</span>
-                      )}
                       <div className="product-title-row">
                         <h3 className="product-title">
                           <button
@@ -695,7 +636,6 @@ export function ProductDetailPage({
   onAddToBag,
   onBuyNow,
   onSelectProduct,
-  onSelectBrand,
 }) {
   return (
     <div className="page-view pdp-page-shell">
@@ -708,7 +648,6 @@ export function ProductDetailPage({
           onAddToBag={onAddToBag}
           onBuyNow={onBuyNow}
           onSelectProduct={onSelectProduct}
-          onSelectBrand={onSelectBrand}
         />
       </div>
     </div>
@@ -1821,29 +1760,36 @@ export function CheckoutPage({
         });
 
         setSubmitStatusLabel('Awaiting Payment in Razorpay...');
-        const rzpResponse = await storeService.openRazorpayCheckout({
-          key: rzpOrder.key_id,
-          amount: rzpOrder.amount,
-          currency: rzpOrder.currency || 'INR',
-          name: 'The WeaveNest',
-          description:
-            items.length === 1
-              ? items[0].title
-              : `${items.length} Handcrafted Weaves`,
-          order_id: rzpOrder.razorpay_order_id,
-          prefill: {
-            name: orderAddress.name || currentUser?.name || '',
-            email: currentUser?.email || '',
-            contact: orderAddress.phone || currentUser?.phone || '',
+        const rzpResponse = await storeService.openRazorpayCheckout(
+          {
+            key: rzpOrder.key_id,
+            amount: rzpOrder.amount,
+            currency: rzpOrder.currency || 'INR',
+            name: 'The WeaveNest',
+            description:
+              items.length === 1
+                ? items[0].title
+                : `${items.length} Handcrafted Weaves`,
+            order_id: rzpOrder.razorpay_order_id,
+            prefill: {
+              name: orderAddress.name || currentUser?.name || '',
+              email: currentUser?.email || '',
+              contact: orderAddress.phone || currentUser?.phone || '',
+            },
+            notes: {
+              shipping_city: orderAddress.city || '',
+              payment_option: paymentMethod || 'Razorpay',
+            },
+            theme: {
+              color: '#3a1c10',
+            },
           },
-          notes: {
-            shipping_city: orderAddress.city || '',
-            payment_option: paymentMethod || 'Razorpay',
-          },
-          theme: {
-            color: '#3a1c10',
-          },
-        });
+          {
+            userId: currentUser?.id || null,
+            paymentMethod,
+            amountInr: rzpOrder.total_amount,
+          }
+        );
 
         setSubmitStatusLabel('Verifying Payment...');
         const verifiedOrder = await onVerifyRazorpayOrder({
