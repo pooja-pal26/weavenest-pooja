@@ -399,12 +399,13 @@ export default function AdminPayments() {
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  gap: '16px',
+                  flexWrap: 'wrap',
+                  gap: '6px 16px',
                   borderBottom: '1px solid #efe6d8',
                   paddingBottom: '6px',
                 }}
               >
-                <span style={{ color: '#6e5344', minWidth: '150px' }}>{label}</span>
+                <span style={{ color: '#6e5344', minWidth: 'min(150px, 100%)' }}>{label}</span>
                 <strong style={{ wordBreak: 'break-all', textAlign: 'right' }}>{String(val)}</strong>
               </div>
             ))}

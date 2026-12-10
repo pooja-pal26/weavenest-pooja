@@ -33,6 +33,7 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -40,7 +41,7 @@ body {
   background-color: var(--bg-cream);
   color: var(--text-espresso);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -869,10 +870,10 @@ textarea:focus-visible {
 .section-title-serif {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.4rem, 3vw, 2.05rem);
+  font-size: clamp(1.28rem, 3vw, 2.05rem);
   font-weight: 400;
+  line-height: 1.2;
   color: var(--text-espresso);
-  white-space: nowrap;
 }
 
 .occasion-grid {
@@ -948,7 +949,8 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   margin-bottom: 20px;
 }
 
@@ -1698,6 +1700,7 @@ textarea:focus-visible {
 .pdp-breadcrumb-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   font-size: 12px;
   color: var(--text-muted);
@@ -1912,6 +1915,7 @@ textarea:focus-visible {
 
 .pdp-pincode-box input {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   padding: 9px 12px;
@@ -1978,7 +1982,8 @@ textarea:focus-visible {
 
 .pdp-tab-headers {
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   border-bottom: 1px solid var(--rule-warm);
 }
 
@@ -3525,7 +3530,7 @@ textarea:focus-visible {
 
 .admin-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 0.75rem;
 }
 
@@ -7788,7 +7793,7 @@ textarea:focus-visible {
 
 .invoice-sheet-parties {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 1.25rem;
   margin-bottom: 1.25rem;
   font-size: 0.84rem;
@@ -8393,5 +8398,323 @@ textarea:focus-visible {
 
   .track-step-line {
     display: none;
+  }
+}
+
+/* ===========================
+   GLOBAL RESPONSIVE REFINEMENTS (320px - 1440px+)
+   =========================== */
+@media (min-width: 900px) and (max-width: 1119px) {
+  .header-inner {
+    height: 74px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .brand-logo-img {
+    height: 58px;
+  }
+
+  .desktop-nav {
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .nav-link {
+    font-size: 13px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 899px) {
+  .admin-workspace-grid {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .admin-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--bg-espresso-dark);
+    padding: 0.75rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .admin-sidebar-heading {
+    width: 100%;
+    padding: 0 0.25rem 0.2rem;
+  }
+
+  .admin-sidebar-item {
+    width: auto;
+    padding: 0.5rem 0.75rem;
+    border-left: none;
+    border-radius: 6px;
+    font-size: 0.84rem;
+  }
+
+  .admin-sidebar-item.is-active {
+    border-left-color: transparent;
+    background: rgba(212, 168, 83, 0.22);
+  }
+
+  .admin-main-panel {
+    padding: 1rem;
+  }
+
+  .account-header-actions {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .order-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .hero-section {
+    min-height: clamp(460px, 76dvh, 640px);
+  }
+
+  .hero-top-ad-bar {
+    padding-top: 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .hero-ad-live-pill,
+  .hero-sound-pill {
+    padding: 5px 10px;
+    font-size: 10.5px;
+  }
+
+  .hero-content-container {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+
+  .hero-subtitle {
+    font-size: 14px;
+  }
+
+  .hero-bottom-ad-inner {
+    gap: 8px 12px;
+  }
+
+  .hero-bottom-ad-left {
+    font-size: 11.5px;
+  }
+
+  .blog-newsletter-form {
+    flex-direction: column;
+  }
+
+  .blog-newsletter-banner {
+    padding: 20px 16px;
+  }
+
+  .info-modal-card {
+    padding: 20px 16px;
+    margin: 12px;
+  }
+
+  .drawer-header,
+  .drawer-body,
+  .drawer-footer,
+  .drawer-shipping-banner {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .invoice-sheet {
+    padding: 1rem 0.9rem;
+  }
+
+  .invoice-sheet-meta {
+    text-align: left;
+  }
+
+  .admin-section-banner {
+    padding: 0.9rem 1rem;
+  }
+
+  .footer-bottom-links {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+}
+
+@media (max-width: 539px) {
+  .announcement-text {
+    white-space: normal;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .header-inner {
+    height: 64px;
+    gap: 4px;
+  }
+
+  .mobile-logo-link {
+    position: static;
+    transform: none;
+    margin-right: auto;
+  }
+
+  .brand-logo-img {
+    height: 44px;
+  }
+
+  .header-actions {
+    gap: 2px;
+  }
+
+  .icon-action-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .checkout-step-box,
+  .cart-summary-card,
+  .checkout-summary-box,
+  .static-copy-card,
+  .contact-form-card,
+  .account-info-card {
+    padding: 16px 14px;
+  }
+
+  .checkout-saved-pay-box {
+    margin-left: 0;
+  }
+
+  .checkout-quick-upi-row input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .checkout-confirm-card {
+    padding: 22px 14px;
+  }
+
+  .order-detail-product-head {
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  .account-payment-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .account-readonly-row {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-upload-row {
+    flex-wrap: wrap;
+  }
+
+  .admin-modal-backdrop {
+    padding: 0.75rem;
+  }
+
+  .admin-modal-card {
+    max-height: 92dvh;
+  }
+
+  .admin-modal-head,
+  .admin-modal-body {
+    padding: 0.85rem 1rem;
+  }
+}
+
+@media (max-width: 419px) {
+  .container {
+    padding: 0 12px;
+  }
+
+  .mobile-drawer {
+    padding: 10px 12px 18px;
+  }
+
+  .mobile-drawer-utility {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .header-account-menu {
+    min-width: 0;
+    width: min(290px, calc(100vw - 24px));
+  }
+
+  .occasion-grid {
+    gap: 8px;
+  }
+
+  .occasion-card-label {
+    font-size: 13.5px;
+    left: 9px;
+    right: 9px;
+    bottom: 8px;
+  }
+
+  .product-grid,
+  .collection-product-grid,
+  .pdp-related-grid {
+    gap: 12px 8px;
+  }
+
+  .product-title-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .product-title {
+    font-size: 13px;
+  }
+
+  .product-price {
+    font-size: 14px;
+  }
+
+  .pdp-cta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .quickview-specs div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .pdp-lightbox-backdrop {
+    padding: 12px;
+  }
+
+  .pdp-lightbox-close {
+    top: 10px;
+    right: 10px;
+  }
+
+  .cart-line-row {
+    gap: 10px;
+  }
+
+  .cart-line-img {
+    width: 68px;
+    height: 90px;
+  }
+
+  .cart-line-bottom {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .auth-otp-grid {
+    gap: 0.35rem;
   }
 }
