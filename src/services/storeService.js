@@ -231,22 +231,13 @@ function normalizeCartSnapshot(res) {
       totalMrp: s.total_mrp !== undefined ? toPriceNumber(s.total_mrp) : fallback.subtotal,
       totalDiscount: s.total_discount !== undefined ? toPriceNumber(s.total_discount) : 0,
       subtotal: s.subtotal !== undefined ? toPriceNumber(s.subtotal) : fallback.subtotal,
-      shipping: s.shipping !== undefined ? toPriceNumber(s.shipping) : fallback.shipping,
-      total: s.total !== undefined ? toPriceNumber(s.total) : fallback.total,
+      shipping: 0,
+      total: s.subtotal !== undefined ? toPriceNumber(s.subtotal) : fallback.subtotal,
       totalCount:
         s.total_quantity !== undefined ? toQuantityNumber(s.total_quantity, 0) : fallback.totalCount,
-      freeShippingRemaining:
-        s.free_shipping_remaining !== undefined
-          ? toPriceNumber(s.free_shipping_remaining)
-          : fallback.freeShippingRemaining,
-      freeShippingThreshold:
-        s.free_shipping_threshold !== undefined
-          ? toPriceNumber(s.free_shipping_threshold)
-          : undefined,
-      standardShippingFee:
-        s.standard_shipping_fee !== undefined
-          ? toPriceNumber(s.standard_shipping_fee)
-          : undefined,
+      freeShippingRemaining: 0,
+      freeShippingThreshold: 0,
+      standardShippingFee: 0,
     },
   };
 }
@@ -1517,8 +1508,8 @@ export const storeService = {
           checkoutTitle: raw.config.checkout_title,
           currencyCode: raw.config.currency_code,
           currencySymbol: raw.config.currency_symbol,
-          freeShippingThreshold: Number(raw.config.free_shipping_threshold || 0),
-          standardShippingFee: Number(raw.config.standard_shipping_fee || 0),
+          freeShippingThreshold: 0,
+          standardShippingFee: 0,
           securePaymentNote: raw.config.secure_payment_note,
           paymentMethods: Array.isArray(raw.config.payment_methods) ? raw.config.payment_methods : [],
           addressTypes: Array.isArray(raw.config.address_types) ? raw.config.address_types : [],

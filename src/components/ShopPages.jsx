@@ -1362,16 +1362,15 @@ export function CheckoutPage({
   }, [currentUser]);
 
   const subtotal = summary?.subtotal ?? 0;
-  const shipping = summary?.shipping ?? 0;
-  const total = summary?.total ?? 0;
+  const shipping = 0;
+  const total = summary?.subtotal ?? summary?.total ?? 0;
   const currency = checkoutConfig?.currencySymbol || '';
   const paymentMethods = (checkoutConfig?.paymentMethods || []).filter(
     (m) => !/\bcod\b|cash\s*on\s*delivery/i.test(`${m?.id || ''} ${m?.code || ''} ${m?.label || ''}`)
   );
   const addressTypes = checkoutConfig?.addressTypes || [];
-  const freeThreshold =
-    summary?.freeShippingThreshold ?? checkoutConfig?.freeShippingThreshold ?? 0;
-  const freeRemaining = summary?.freeShippingRemaining ?? 0;
+  const freeThreshold = 0;
+  const freeRemaining = 0;
 
   const activeAddress =
     addresses.find((a) => a.id === selectedAddressId) || addresses[0] || null;

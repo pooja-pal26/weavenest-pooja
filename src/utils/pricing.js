@@ -1,5 +1,5 @@
-export const FREE_SHIPPING_THRESHOLD = 1999;
-export const STANDARD_SHIPPING_FEE = 120;
+export const FREE_SHIPPING_THRESHOLD = 0;
+export const STANDARD_SHIPPING_FEE = 0;
 
 export function toPriceNumber(value) {
   const num = Number(value);
@@ -32,12 +32,9 @@ export function calculateCartTotals(items = []) {
   }
 
   const roundedSubtotal = Math.round(subtotal * 100) / 100;
-  const shipping =
-    safeItems.length === 0 || totalCount === 0 || roundedSubtotal >= FREE_SHIPPING_THRESHOLD
-      ? 0
-      : STANDARD_SHIPPING_FEE;
-  const total = Math.round((roundedSubtotal + shipping) * 100) / 100;
-  const freeShippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - roundedSubtotal);
+  const shipping = 0;
+  const total = roundedSubtotal;
+  const freeShippingRemaining = 0;
 
   return {
     subtotal: roundedSubtotal,
