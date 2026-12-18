@@ -1526,6 +1526,7 @@ textarea:focus-visible {
 
 .pagination-bar {
   margin-top: 28px;
+  margin-bottom: 36px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1598,6 +1599,9 @@ textarea:focus-visible {
 
 .pdp-editorial-grid.is-single {
   grid-template-columns: 1fr;
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .pdp-editorial-card {
@@ -1605,6 +1609,7 @@ textarea:focus-visible {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 3.6;
+  max-height: 440px;
   border-radius: 3px;
   overflow: hidden;
   background-color: #efe5d8;
@@ -1616,10 +1621,12 @@ textarea:focus-visible {
 .pdp-editorial-card.is-hero-span {
   grid-column: 1 / -1;
   aspect-ratio: 4 / 3.6;
+  max-height: 500px;
 }
 
 .pdp-editorial-grid.is-single .pdp-editorial-card {
-  aspect-ratio: 3 / 3.8;
+  aspect-ratio: 4 / 4.5;
+  max-height: 540px;
 }
 
 .pdp-editorial-img {
