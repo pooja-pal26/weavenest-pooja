@@ -8554,6 +8554,22 @@ textarea:focus-visible {
     padding: 0.9rem 1rem;
   }
 
+  .header-account-wrap {
+    position: static;
+  }
+
+  .header-account-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+  }
+
   .footer-bottom-links {
     flex-wrap: wrap;
     gap: 8px 12px;
@@ -8656,11 +8672,6 @@ textarea:focus-visible {
 
   .mobile-drawer-utility {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .header-account-menu {
-    min-width: 0;
-    width: min(290px, calc(100vw - 24px));
   }
 
   .occasion-grid {
@@ -9194,6 +9205,12 @@ textarea:focus-visible {
     grid-template-columns: 1fr 1fr;
     gap: 16px;
   }
+
+  .pagination-bar {
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
 }
 
 @media (max-width: 539px) {
@@ -9204,5 +9221,20 @@ textarea:focus-visible {
   .footer-brand-top {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .admin-upload-row input {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+
+  .admin-server-picker-filters {
+    width: 100%;
+  }
+
+  .admin-server-picker-filters select,
+  .admin-server-picker-filters input {
+    width: 100%;
+    min-width: 0;
   }
 }

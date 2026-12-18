@@ -2,19 +2,23 @@ import React from 'react';
 import weavenestLogo from '../assets/weavenest-logo.png';
 import {
   SocialInstagramIcon,
-  SocialYouTubeIcon,
-  SocialPinterestIcon,
   SocialFacebookIcon,
-  SocialLinkedInIcon,
 } from './Icons';
 
-const SOCIAL_ICON_MAP = {
-  instagram: SocialInstagramIcon,
-  youtube: SocialYouTubeIcon,
-  pinterest: SocialPinterestIcon,
-  facebook: SocialFacebookIcon,
-  linkedin: SocialLinkedInIcon,
-};
+const VERIFIED_SOCIAL_LINKS = [
+  {
+    platform: 'instagram',
+    label: 'Instagram',
+    url: 'https://www.instagram.com/weavenest.in',
+    Icon: SocialInstagramIcon,
+  },
+  {
+    platform: 'facebook',
+    label: 'Facebook',
+    url: 'https://www.facebook.com/people/Weavenest/61597421833081/',
+    Icon: SocialFacebookIcon,
+  },
+];
 
 export default function Footer({ config, onNavigate, onNotify }) {
   if (!config) {
@@ -68,31 +72,17 @@ export default function Footer({ config, onNavigate, onNotify }) {
           </div>
 
           <div className="footer-socials" aria-label="Social media">
-            {(config.socialLinks || []).map((social) => {
-              const IconComponent =
-                SOCIAL_ICON_MAP[String(social.platform || '').toLowerCase()];
-              if (!IconComponent) return null;
-              const isExternal = /^https?:\/\//i.test(social.url || '');
-              return (
-                <a
-                  key={`${social.platform}-${social.label}`}
-                  href={social.url || `#${social.platform}`}
-                  aria-label={social.label || social.platform}
-                  target={isExternal ? '_blank' : undefined}
-                  rel={isExternal ? 'noopener noreferrer' : undefined}
-                  onClick={(e) => {
-                    if (!isExternal) {
-                      e.preventDefault();
-                      if (social.toastMessage) {
-                        onNotify(social.toastMessage);
-                      }
-                    }
-                  }}
-                >
-                  <IconComponent />
-                </a>
-              );
-            })}
+            {VERIFIED_SOCIAL_LINKS.map(({ platform, label, url, Icon }) => (
+              <a
+                key={platform}
+                href={url}
+                aria-label={label}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon />
+              </a>
+            ))}
           </div>
         </div>
 

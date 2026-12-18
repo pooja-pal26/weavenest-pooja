@@ -769,22 +769,10 @@ export default function Header({
               {currentUser ? (
                 <>
                   <button type="button" onClick={() => handleRouteNav('/account')}>
-                    My Profile ({currentUser.name})
+                    My Account
                   </button>
                   <button type="button" onClick={() => handleRouteNav('/account/orders')}>
                     Orders
-                  </button>
-                  <button type="button" onClick={() => handleRouteNav('/track-order')}>
-                    Track Order
-                  </button>
-                  <button type="button" onClick={() => handleRouteNav('/account/addresses')}>
-                    Saved Addresses
-                  </button>
-                  <button type="button" onClick={() => handleRouteNav('/account/upi')}>
-                    Saved UPI
-                  </button>
-                  <button type="button" onClick={() => handleRouteNav('/account/cards')}>
-                    Saved Cards
                   </button>
                   <button
                     type="button"
@@ -797,16 +785,15 @@ export default function Header({
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => handleRouteNav('/login')}>
-                  Login
-                </button>
+                <>
+                  <button type="button" onClick={() => handleRouteNav('/login')}>
+                    Login
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/cart')}>
+                    Your Cart ({bagCount})
+                  </button>
+                </>
               )}
-              <button type="button" onClick={() => handleRouteNav('/wishlist')}>
-                Wishlist ({wishlistCount})
-              </button>
-              <button type="button" onClick={() => handleRouteNav('/cart')}>
-                Your Cart ({bagCount})
-              </button>
             </div>
           </div>
         </div>
