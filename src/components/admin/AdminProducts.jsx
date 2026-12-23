@@ -22,6 +22,7 @@ const INITIAL_FORM = {
   image_url: '',
   related_images: [],
   description: '',
+  occasions: [],
   is_featured: false,
   is_active: true,
 };
@@ -107,6 +108,9 @@ export default function AdminProducts({ createTrigger = 0 }) {
       image_url: primaryImg,
       related_images: existingUrls.slice(1),
       description: row.description || '',
+      occasions: Array.isArray(row.occasions)
+        ? row.occasions.map((o) => String(o || '').trim().toLowerCase()).filter(Boolean)
+        : [],
       is_featured: Boolean(row.is_featured),
       is_active: row.is_active !== false,
     });
@@ -360,6 +364,7 @@ export default function AdminProducts({ createTrigger = 0 }) {
         image_url: featureUrl || null,
         related_images: cleanRelated,
         description: form.description.trim(),
+        occasions: Array.isArray(form.occasions) ? form.occasions : [],
         is_featured: Boolean(form.is_featured),
         is_active: Boolean(form.is_active),
       };
@@ -857,6 +862,38 @@ export default function AdminProducts({ createTrigger = 0 }) {
                   onChange={(e) => setForm((p) => ({ ...p, is_featured: e.target.checked }))}
                 />
                 <span>Featured on Homepage</span>
+              </label>
+              <label className="admin-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={(form.occasions || []).includes('new_arrival')}
+                  onChange={(e) =>
+                    setForm((p) => {
+                      const next = (p.occasions || []).filter(
+                        (o) => o !== 'new_arrival' && (e.target.checked ? o !== 'festive' : true)
+                      );
+                      if (e.target.checked) next.push('new_arrival');
+                      return { ...p, occasions: next };
+                    })
+                  }
+                />
+                <span>New Arrival</span>
+              </label>
+              <label className="admin-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={(form.occasions || []).includes('festive')}
+                  onChange={(e) =>
+                    setForm((p) => {
+                      const next = (p.occasions || []).filter(
+                        (o) => o !== 'festive' && (e.target.checked ? o !== 'new_arrival' : true)
+                      );
+                      if (e.target.checked) next.push('festive');
+                      return { ...p, occasions: next };
+                    })
+                  }
+                />
+                <span>Festive Edit</span>
               </label>
             </div>
 

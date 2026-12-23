@@ -238,9 +238,27 @@ export function CollectionPage({
   ]);
 
   const occasionPresetKey = getOccasionPresetKey(collectionConfig, selectedOccasion);
+  const collectionTitleLower = String(collectionConfig?.title || '').trim().toLowerCase();
+  const isNewArrivalsView = collectionTitleLower === 'new arrivals';
+  const isFestiveEditView =
+    selectedOccasion === 'festive' || collectionTitleLower === 'festive edit';
+
+  const isNewArrivalProduct = (p) => {
+    const occs = Array.isArray(p?.occasions)
+      ? p.occasions.map((o) => String(o || '').trim().toLowerCase())
+      : [];
+    const badgeLower = String(p?.badge || '').trim().toLowerCase();
+    return occs.includes('new_arrival') || occs.includes('new-arrival') || badgeLower === 'new arrival';
+  };
 
   const baseFilteredProducts = useMemo(() => {
     return products.filter((p) => {
+      if (isNewArrivalsView && !isNewArrivalProduct(p)) {
+        return false;
+      }
+      if (isFestiveEditView && isNewArrivalProduct(p)) {
+        return false;
+      }
       if (searchQuery && !matchesProductSearch(p, searchQuery)) {
         return false;
       }
@@ -264,6 +282,8 @@ export function CollectionPage({
     });
   }, [
     products,
+    isNewArrivalsView,
+    isFestiveEditView,
     searchQuery,
     selectedOccasion,
     selectedFabrics,
@@ -489,8 +509,16 @@ export function CollectionPage({
       {/* Collection Hero Banner */}
       <section className="collection-hero">
         <img
-          src={BRAND_ASSETS.heritageFabricBannerImg}
-          alt="Crimson gold Banarasi silk texture"
+          src={
+            selectedCategory === 'Black Pottery'
+              ? BRAND_ASSETS.blackPotteryBannerImg
+              : BRAND_ASSETS.heritageFabricBannerImg
+          }
+          alt={
+            selectedCategory === 'Black Pottery'
+              ? 'Nizamabad handcrafted black pottery'
+              : 'Crimson gold Banarasi silk texture'
+          }
           className="collection-hero-img"
         />
         <div className="collection-hero-overlay" aria-hidden="true" />

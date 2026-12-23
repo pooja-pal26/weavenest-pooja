@@ -1210,6 +1210,15 @@ textarea:focus-visible {
   color: var(--text-cream-soft);
 }
 
+.footer-brand-address {
+  margin: 0;
+  font-style: normal;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-cream-soft);
+  max-width: 280px;
+}
+
 .footer-links-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2412,7 +2421,7 @@ textarea:focus-visible {
 =========================== */
 .about-hero-banner {
   position: relative;
-  min-height: 215px;
+  min-height: 175px;
   background-color: var(--bg-footer);
   overflow: hidden;
   display: flex;
@@ -2426,7 +2435,7 @@ textarea:focus-visible {
   width: 58%;
   height: 100%;
   object-fit: cover;
-  object-position: center 65%;
+  object-position: center 68%;
 }
 
 .about-hero-overlay {
@@ -2439,8 +2448,8 @@ textarea:focus-visible {
   position: relative;
   z-index: 2;
   color: var(--text-cream);
-  padding-top: 40px;
-  padding-bottom: 40px;
+  padding-top: 28px;
+  padding-bottom: 28px;
 }
 
 .about-hero-content h1 {

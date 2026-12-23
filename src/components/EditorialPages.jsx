@@ -17,7 +17,7 @@ export function AboutPage({ mode = 'story', onNavigate }) {
       <section className="about-hero-banner">
         <img
           src={BRAND_ASSETS.aboutBannerImg}
-          alt="Deep maroon silk saree with brass urli bowl of rose petals"
+          alt="Sacred conch shell ritual celebrating Indian heritage"
           className="about-hero-img"
         />
         <div className="about-hero-overlay" aria-hidden="true" />

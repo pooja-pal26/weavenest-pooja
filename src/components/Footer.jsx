@@ -84,6 +84,12 @@ export default function Footer({ config, onNavigate, onNotify }) {
               </a>
             ))}
           </div>
+
+          <address className="footer-brand-address">
+            Plot No. TC-A-1, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010
+            <br />
+            809 810
+          </address>
         </div>
 
         <div className="footer-links-pair">
