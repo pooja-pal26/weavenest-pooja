@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { getProductRoute, isAdminUser } from '../services/storeService';
 import { matchesProductSearch } from '../utils/productSearch';
-import weavenestLogo from '../assets/weavenest-logo.png';
+
+const weavenestLogo = '/assets/weavenest-logo.png';
 import {
   SearchIcon,
   UserIcon,

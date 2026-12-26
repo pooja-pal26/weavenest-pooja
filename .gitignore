@@ -26,3 +26,8 @@ Thumbs.db
 *.sln
 *.sw?
 
+# Large/unused raw local images (do not push to GitHub)
+public/assets/images/standie weavenest.png
+public/assets/images/sandook.png
+public/assets/images/weavenest_hero_1920x1080.webp
+

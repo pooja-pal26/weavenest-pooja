@@ -111,7 +111,7 @@ function readCollectionFiltersFromSearch(collectionConfig) {
   if (!hasUrlFilters) {
     return {
       category: collectionConfig?.category || 'All',
-      price: 'all',
+      price: collectionConfig?.price || 'all',
       fabrics: collectionConfig?.fabric ? [collectionConfig.fabric] : [],
       color: '',
       occasion: collectionConfig?.occasion || '',
@@ -277,6 +277,12 @@ export function CollectionPage({
       if (selectedPrice === '2000-4000' && (p.price < 2000 || p.price > 4000)) return false;
       if (selectedPrice === '4000-45000' && (p.price < 4000 || p.price >= 45000)) return false;
       if (selectedPrice === '45000-58000' && (p.price < 45000 || p.price > 58000)) return false;
+      if (selectedPrice === '0-5000' && p.price >= 5000) return false;
+      if (selectedPrice === '5000-10000' && (p.price < 5000 || p.price > 10000)) return false;
+      if (selectedPrice === '10000-20000' && (p.price < 10000 || p.price > 20000)) return false;
+      if (selectedPrice === '20000-30000' && (p.price < 20000 || p.price > 30000)) return false;
+      if (selectedPrice === '30000-50000' && (p.price < 30000 || p.price > 50000)) return false;
+      if (selectedPrice === '50000-100000' && (p.price < 50000 || p.price > 100000)) return false;
       if (selectedMinRating > 0 && Number(p.rating || 0) < selectedMinRating) return false;
       return true;
     });

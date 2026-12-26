@@ -4,6 +4,8 @@ import Header from './components/Header';
 import HeroSection from './components/HeroSection';
 import OccasionSection from './components/OccasionSection';
 import ProductSection from './components/ProductSection';
+import { FeaturedCreationsSection, ShopByPriceSection } from './components/ShowcaseSections';
+import { TestimonialsSection, WorldSubscribeSection } from './components/CommunitySections';
 import HeritageBanner from './components/HeritageBanner';
 import Footer from './components/Footer';
 import { BagDrawer } from './components/Modals';
@@ -910,6 +912,19 @@ export default function App() {
                 subtitle: 'Grace in every weave',
               })
             }
+          />
+          <FeaturedCreationsSection
+            items={siteConfig?.featuredCreations}
+            onSelectCollection={navigateCollection}
+          />
+          <ShopByPriceSection
+            items={siteConfig?.shopByPrice}
+            onSelectPrice={navigateCollection}
+          />
+          <TestimonialsSection testimonials={siteConfig?.testimonials} />
+          <WorldSubscribeSection
+            contactEmail={siteConfig?.contactInfo?.email}
+            onNavigate={navigate}
           />
           <HeritageBanner
             quote={siteConfig?.heritageQuote}

@@ -1,13 +1,13 @@
-import occasionWeddingImg from '../assets/images/occasion-wedding-guest.webp';
-import occasionFestiveImg from '../assets/images/occasion-festive-classics.webp';
-import occasionEverydayImg from '../assets/images/occasion-everyday-elegance.webp';
-import occasionGiftingImg from '../assets/images/occasion-gifting-edit.webp';
-import heritageFabricBannerImg from '../assets/images/heritage-fabric-banner.webp';
-import blackPotteryCupImg from '../assets/images/cup2.jpeg';
-import aboutRitualBannerImg from '../assets/images/about-ritual-banner.jpg';
-import aboutPotteryBannerImg from '../assets/images/about-pottery-banner.jpg';
-import notFoundArchImg from '../assets/images/not-found-arch.webp';
-import royalBlueStoryImg from '../assets/images/product-royal-blue-banarasi-saree.webp';
+const occasionWeddingImg = '/assets/images/occasion-wedding-guest.webp';
+const occasionFestiveImg = '/assets/images/occasion-festive-classics.webp';
+const occasionEverydayImg = '/assets/images/occasion-everyday-elegance.webp';
+const occasionGiftingImg = '/assets/images/occasion-gifting-edit.webp';
+const heritageFabricBannerImg = '/assets/images/heritage-fabric-banner.webp';
+const blackPotteryCupImg = '/assets/images/cup2.jpeg';
+const aboutRitualBannerImg = '/assets/images/about-ritual-banner.jpg';
+const aboutPotteryBannerImg = '/assets/images/about-pottery-banner.jpg';
+const notFoundArchImg = '/assets/images/not-found-arch.webp';
+const royalBlueStoryImg = '/assets/images/product-royal-blue-banarasi-saree.webp';
 
 export const BRAND_ASSETS = {
   heritageFabricBannerImg,

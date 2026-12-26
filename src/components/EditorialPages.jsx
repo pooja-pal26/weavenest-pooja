@@ -326,16 +326,20 @@ export function CareAndLegalPage({
     }
   };
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
     if (!contactForm.name.trim() || !contactForm.email.includes('@') || !contactForm.message.trim()) {
       onNotify('Please complete all fields before sending.');
       return;
     }
-    storeService.submitContactMessage(contactForm);
-    setContactSent(true);
-    setContactForm({ name: '', email: '', message: '' });
-    onNotify('Thank you! Our studio desk will respond within 24 hours.');
+    try {
+      await storeService.submitContactMessage(contactForm);
+      setContactSent(true);
+      setContactForm({ name: '', email: '', message: '' });
+      onNotify('Thank you! Our studio desk will respond within 24 hours.');
+    } catch (err) {
+      onNotify(err?.message || 'Could not send message right now.');
+    }
   };
 
   if (pageKey === 'faqs') {

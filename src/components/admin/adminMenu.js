@@ -11,6 +11,9 @@ export const ADMIN_MENU_ITEMS = [
   { id: 'newsletters', group: 'Sales & Users', label: 'Newsletters', title: 'Newsletter Subscribers', endpoint: '/api/newsletter', stepLabel: 'Ready' },
 
   { id: 'sliders', group: 'Content', label: 'Features', title: 'Home Sliders & Features', endpoint: '/api/home-sliders', stepLabel: 'Ready' },
+  { id: 'featured-creations', group: 'Content', label: 'Featured Creations', title: 'Featured Creations', endpoint: '/api/site-config', stepLabel: 'Ready' },
+  { id: 'shop-by-price', group: 'Content', label: 'Shop by Price', title: 'Shop by Price', endpoint: '/api/site-config', stepLabel: 'Ready' },
+  { id: 'testimonials', group: 'Content', label: 'Testimonials', title: 'Customer Testimonials', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'faq', group: 'Content', label: 'FAQ', title: 'FAQs Content', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'contact', group: 'Content', label: 'Contact Us', title: 'Contact Information', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'privacy', group: 'Content', label: 'Privacy Policy', title: 'Privacy Policy', endpoint: '/api/site-config', stepLabel: 'Ready' },

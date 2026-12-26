@@ -1,9 +1,10 @@
 import React from 'react';
-import weavenestLogo from '../assets/weavenest-logo.png';
 import {
   SocialInstagramIcon,
   SocialFacebookIcon,
 } from './Icons';
+
+const weavenestLogo = '/assets/weavenest-logo.png';
 
 const VERIFIED_SOCIAL_LINKS = [
   {
@@ -68,7 +69,7 @@ export default function Footer({ config, onNavigate, onNotify }) {
                   {idx < taglineLines.length - 1 && <br />}
                 </React.Fragment>
               ))}
-            </p>
+            </p> 
           </div>
 
           <div className="footer-socials" aria-label="Social media">
@@ -86,9 +87,16 @@ export default function Footer({ config, onNavigate, onNotify }) {
           </div>
 
           <address className="footer-brand-address">
-            Plot No. TC-A-1, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=Plot+No.+TC-A-1%2C+Vibhuti+Khand%2C+Gomti+Nagar%2C+Lucknow%2C+Uttar+Pradesh+226010"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="footer-address-link"
+            >
+              Plot No. TC-A-1, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010
+            </a>
             <br />
-            809 810
+            809, 810
           </address>
         </div>
 

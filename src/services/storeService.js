@@ -91,6 +91,19 @@ function normalizeSiteConfig(item) {
     privacyContent: Array.isArray(item.privacyContent) ? item.privacyContent : [],
     termsContent: Array.isArray(item.termsContent) ? item.termsContent : [],
     contactInfo: item.contactInfo && typeof item.contactInfo === 'object' ? item.contactInfo : {},
+    featuredCreations: Array.isArray(item.featuredCreations)
+      ? item.featuredCreations.map((fc) => ({
+          ...fc,
+          imageUrl: fc?.imageUrl ? resolveMediaUrl(fc.imageUrl) : '',
+        }))
+      : [],
+    shopByPrice: Array.isArray(item.shopByPrice)
+      ? item.shopByPrice.map((sp) => ({
+          ...sp,
+          imageUrl: sp?.imageUrl ? resolveMediaUrl(sp.imageUrl) : '',
+        }))
+      : [],
+    testimonials: Array.isArray(item.testimonials) ? item.testimonials : [],
     isActive: Boolean(item.isActive),
   };
 }
@@ -1661,7 +1674,14 @@ export const storeService = {
     return { ok: true, email: cleanEmail };
   },
 
-  submitContactMessage(payload) {
+  async submitContactMessage(payload) {
+    const res = await apiRequest('/contact', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+    if (!res || !res.success) {
+      throw new Error(res?.message || 'Could not send message.');
+    }
     return { ok: true };
   },
 

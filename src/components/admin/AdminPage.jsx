@@ -21,6 +21,9 @@ const CREATE_ENABLED_SECTIONS = new Set([
   'products',
   'sliders',
   'users',
+  'featured-creations',
+  'shop-by-price',
+  'testimonials',
 ]);
 
 export default function AdminPage({
@@ -153,10 +156,21 @@ export default function AdminPage({
     if (activeSection === 'users') {
       return <AdminUsers currentUser={currentUser} createTrigger={createTrigger} />;
     }
-    if (['faq', 'privacy', 'terms', 'contact'].includes(activeSection)) {
+    if (
+      [
+        'faq',
+        'privacy',
+        'terms',
+        'contact',
+        'featured-creations',
+        'shop-by-price',
+        'testimonials',
+      ].includes(activeSection)
+    ) {
       return (
         <AdminContent
           section={activeSection}
+          createTrigger={createTrigger}
           onStorefrontConfigUpdated={onStorefrontConfigUpdated}
         />
       );
