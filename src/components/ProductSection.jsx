@@ -20,7 +20,7 @@ export default function ProductSection({
           <span className="heading-rule-flex" aria-hidden="true" />
           <div className="section-heading-right">
             <button type="button" className="view-all-link" onClick={onViewAll}>
-              <span>View all pieces</span>
+              <span>View all</span>
               <ArrowRightIcon size={15} />
             </button>
           </div>

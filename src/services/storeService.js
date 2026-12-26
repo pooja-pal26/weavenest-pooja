@@ -2016,24 +2016,74 @@ export const storeService = {
     return next;
   },
 
-  async fetchProductReviews(productId) {
-    if (!productId) return [];
+  async fetchProductReviewSummary(productId) {
+    if (!productId) {
+      return { reviews: [], averageRating: 0, totalReviews: 0, ratingBreakdown: {} };
+    }
     try {
-      const res = await apiRequest(`/reviews?product_id=${encodeURIComponent(productId)}&is_approved=true`);
+      const res = await apiRequest(`/reviews/product/${encodeURIComponent(productId)}`);
       if (res && res.success && Array.isArray(res.data)) {
-        return res.data.map((r) => ({
-          id: String(r.review_id),
-          rating: Number(r.rating || 5),
-          title: r.review_title || '',
-          comment: r.review_comment || '',
-          author: r.user?.full_name || 'Verified Buyer',
-          createdAt: r.created_at || r.createdAt,
-        }));
+        return {
+          reviews: res.data.map((r) => ({
+            id: String(r.review_id),
+            userId: r.user_id ? String(r.user_id) : '',
+            productId: r.product_id ? String(r.product_id) : String(productId),
+            rating: Number(r.rating || 5),
+            title: r.review_title || '',
+            comment: r.comment || r.review_comment || '',
+            status: r.status || 'approved',
+            author: r.user?.full_name || 'Verified Buyer',
+            createdAt: r.created_at || r.createdAt,
+            updatedAt: r.updated_at || r.updatedAt,
+          })),
+          averageRating: Number(res.average_rating || 0),
+          totalReviews: Number(res.total_reviews ?? res.count ?? res.data.length),
+          ratingBreakdown: res.rating_breakdown || {},
+        };
       }
     } catch (err) {
       console.warn('[Reviews API Notice]:', err.message);
     }
+    return { reviews: [], averageRating: 0, totalReviews: 0, ratingBreakdown: {} };
+  },
+
+  async fetchProductReviews(productId) {
+    const summary = await this.fetchProductReviewSummary(productId);
+    return summary.reviews;
+  },
+
+  async fetchMyReviews() {
+    const res = await apiRequest('/reviews/my');
+    if (res && res.success && Array.isArray(res.data)) {
+      return res.data;
+    }
     return [];
+  },
+
+  async fetchAdminReviews(status = '') {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await apiRequest(`/reviews/admin${query}`);
+    if (res && res.success && Array.isArray(res.data)) {
+      return res.data;
+    }
+    return [];
+  },
+
+  async updateReviewStatus(reviewId, status) {
+    const res = await apiRequest(`/reviews/${encodeURIComponent(reviewId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update review status.');
+  },
+
+  async deleteReview(reviewId) {
+    const res = await apiRequest(`/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not delete review.');
   },
 
   async cancelAccountOrder(orderNumber) {
@@ -2054,10 +2104,10 @@ export const storeService = {
     const res = await apiRequest('/reviews', {
       method: 'POST',
       body: JSON.stringify({
-        user_id: parseInt(userId, 10),
         product_id: parseInt(productId, 10),
         rating: Number(rating),
         review_title: String(title || '').trim() || null,
+        comment: String(comment || '').trim() || null,
         review_comment: String(comment || '').trim() || null,
       }),
     });

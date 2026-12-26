@@ -11,6 +11,7 @@ import AdminPayments from './AdminPayments';
 import AdminUsers from './AdminUsers';
 import AdminSliders from './AdminSliders';
 import AdminNewsletters from './AdminNewsletters';
+import AdminReviews from './AdminReviews';
 import AdminSettings from './AdminSettings';
 import AdminContent from './AdminContent';
 import { LockIcon } from '../Icons';
@@ -146,6 +147,9 @@ export default function AdminPage({
     }
     if (activeSection === 'newsletters') {
       return <AdminNewsletters />;
+    }
+    if (activeSection === 'reviews') {
+      return <AdminReviews />;
     }
     if (activeSection === 'orders') {
       return <AdminOrders />;

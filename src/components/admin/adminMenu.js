@@ -9,6 +9,7 @@ export const ADMIN_MENU_ITEMS = [
   { id: 'payments', group: 'Sales & Users', label: 'Payments', title: 'Payment History & Transactions', endpoint: '/api/checkout/payments', stepLabel: 'Ready' },
   { id: 'users', group: 'Sales & Users', label: 'Users', title: 'Registered Users', endpoint: '/api/users', stepLabel: 'Ready' },
   { id: 'newsletters', group: 'Sales & Users', label: 'Newsletters', title: 'Newsletter Subscribers', endpoint: '/api/newsletter', stepLabel: 'Ready' },
+  { id: 'reviews', group: 'Sales & Users', label: 'Reviews', title: 'Product Ratings & Reviews', endpoint: '/api/reviews/admin', stepLabel: 'Ready' },
 
   { id: 'sliders', group: 'Content', label: 'Features', title: 'Home Sliders & Features', endpoint: '/api/home-sliders', stepLabel: 'Ready' },
   { id: 'featured-creations', group: 'Content', label: 'Featured Creations', title: 'Featured Creations', endpoint: '/api/site-config', stepLabel: 'Ready' },

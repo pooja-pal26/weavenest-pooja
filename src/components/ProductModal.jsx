@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { storeService, getProductRoute } from '../services/storeService';
+import ProductReviews from './ProductReviews';
 import { toPriceNumber } from '../utils/pricing';
 import {
   CloseIcon,
@@ -277,7 +278,7 @@ export function ProductDetailContent({
                 className="pdp-review-count-btn"
                 onClick={() => setActiveTab('Reviews')}
               >
-                ({reviews.length > 0 ? reviews.length : product.reviewCount} reviews)
+                ({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})
               </button>
             </div>
           </div>
@@ -444,7 +445,7 @@ export function ProductDetailContent({
               onClick={() => setActiveTab(tab)}
             >
               {tab === 'Reviews'
-                ? `Reviews (${reviews.length > 0 ? reviews.length : product.reviewCount})`
+                ? `Reviews (${reviews.length})`
                 : tab}
             </button>
           ))}
@@ -495,41 +496,10 @@ export function ProductDetailContent({
             </dl>
           )}
           {activeTab === 'Reviews' && (
-            <div className="pdp-reviews-panel">
-              {reviewsLoading ? (
-                <p>Loading customer reviews...</p>
-              ) : reviews.length === 0 ? (
-                <p>
-                  Rated <strong>{product.rating} / 5</strong> across {product.reviewCount} verified
-                  customers. Be the first to review this piece after delivery from{' '}
-                  <strong>My Orders</strong>.
-                </p>
-              ) : (
-                <div className="pdp-reviews-list">
-                  {reviews.map((rev) => (
-                    <article key={rev.id} className="pdp-review-card">
-                      <div className="pdp-review-card-head">
-                        <span className="product-rating-pill">
-                          {rev.rating} &#9733;
-                        </span>
-                        {rev.title && <strong>{rev.title}</strong>}
-                      </div>
-                      {rev.comment && <p className="pdp-review-body">{rev.comment}</p>}
-                      <span className="pdp-review-author">
-                        {rev.author}
-                        {rev.createdAt
-                          ? ` • ${new Date(rev.createdAt).toLocaleDateString('en-IN', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })}`
-                          : ''}
-                      </span>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
+            <ProductReviews
+              productId={product.id}
+              onReviewsLoaded={(nextList) => setReviews(nextList)}
+            />
           )}
           {activeTab === 'Shipping & Returns' && (
             <p>

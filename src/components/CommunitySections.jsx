@@ -60,8 +60,18 @@ export function TestimonialsSection({ testimonials }) {
   };
 
   return (
-    <section className="testimonials-section" aria-label="Customer testimonials">
+    <section className="testimonials-section" aria-labelledby="testimonials-heading">
       <div className="container">
+        <div className="testimonials-head">
+          <span className="testimonials-eyebrow">LOVED BY OUR PATRONS</span>
+          <h2 id="testimonials-heading" className="testimonials-title">
+            Voices of WeaveNest
+          </h2>
+          <p className="testimonials-sub">
+            Real stories from brides, families, and handloom admirers across India
+          </p>
+        </div>
+
         <div className="testimonial-card">
           <span className="testimonial-quote-mark is-open" aria-hidden="true">
             &ldquo;
@@ -150,63 +160,74 @@ export function WorldSubscribeSection({ contactEmail, onNavigate }) {
 
   return (
     <section className="world-subscribe-section" aria-labelledby="world-subscribe-heading">
-      <div className="container world-subscribe-inner">
-        <h2 id="world-subscribe-heading" className="world-subscribe-title">
-          Stay Connected with WeaveNest
-        </h2>
-        <p className="world-subscribe-sub">
-          Discover new arrivals, beautiful collections and the latest from WeaveNest.
-        </p>
+      <div className="container world-subscribe-layout">
+        <div className="world-subscribe-media">
+          <img
+            src="/assets/images/product-red-gold-rangkat-banarasi.webp"
+            alt="Crimson and gold Banarasi silk saree from The WeaveNest"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
 
-        <form className="world-subscribe-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="world-subscribe-email" className="world-subscribe-label">
-            Email address*
-          </label>
-          <div className="world-subscribe-input-wrap">
-            <input
-              id="world-subscribe-email"
-              type="email"
-              placeholder="Enter your email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={submitting}
-              required
-            />
-            <button
-              type="submit"
-              className="world-subscribe-submit"
-              aria-label="Subscribe"
-              disabled={submitting}
-            >
-              <ArrowRightIcon size={18} />
-            </button>
-          </div>
-          {statusMsg && (
-            <p
-              className={`world-subscribe-status ${
-                statusType === 'error' ? 'is-error' : 'is-success'
-              }`}
-              role="status"
-            >
-              {statusMsg}
-            </p>
-          )}
-        </form>
+        <div className="world-subscribe-inner">
+          <h2 id="world-subscribe-heading" className="world-subscribe-title">
+            Stay Connected with WeaveNest
+          </h2>
+          <p className="world-subscribe-sub">
+            Discover new arrivals, beautiful collections and the latest from WeaveNest.
+          </p>
 
-        <p className="world-subscribe-note">
-          Receive updates on our latest collections and special offers. Unsubscribe anytime.
-          Questions: <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
-          <br />
-          <a
-            href="/privacy-policy"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate?.('/privacy-policy');
-            }}
-          >
-            Privacy Policy
-          </a>
-        </p>
+          <form className="world-subscribe-form" onSubmit={handleSubmit} noValidate>
+            <label htmlFor="world-subscribe-email" className="world-subscribe-label">
+              Email address*
+            </label>
+            <div className="world-subscribe-input-wrap">
+              <input
+                id="world-subscribe-email"
+                type="email"
+                placeholder="Enter your email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={submitting}
+                required
+              />
+              <button
+                type="submit"
+                className="world-subscribe-submit"
+                aria-label="Subscribe"
+                disabled={submitting}
+              >
+                <ArrowRightIcon size={18} />
+              </button>
+            </div>
+            {statusMsg && (
+              <p
+                className={`world-subscribe-status ${
+                  statusType === 'error' ? 'is-error' : 'is-success'
+                }`}
+                role="status"
+              >
+                {statusMsg}
+              </p>
+            )}
+          </form>
+
+          <p className="world-subscribe-note">
+            Receive updates on our latest collections and special offers. Unsubscribe anytime.
+            Questions: <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
+            <br />
+            <a
+              href="/privacy-policy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate?.('/privacy-policy');
+              }}
+            >
+              Privacy Policy
+            </a>
+          </p>
+        </div>
       </div>
     </section>
   );
