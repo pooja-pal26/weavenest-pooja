@@ -2116,4 +2116,254 @@ export const storeService = {
     }
     throw new Error(res?.message || 'Could not submit review.');
   },
+
+  // =========================================================================
+  // EVENTS, VENUES & GALLERY
+  // =========================================================================
+
+  async fetchPublishedEvents(venueId = '') {
+    const qs = venueId ? `?venue_id=${encodeURIComponent(venueId)}` : '';
+    const res = await apiRequest(`/events${qs}`);
+    return {
+      venues: Array.isArray(res?.venues) ? res.venues : [],
+      events: Array.isArray(res?.data) ? res.data : [],
+    };
+  },
+
+  async fetchPublishedGallery({ venueId = '', eventId = '', mediaType = '' } = {}) {
+    const params = new URLSearchParams();
+    if (venueId) params.set('venue_id', venueId);
+    if (eventId) params.set('event_id', eventId);
+    if (mediaType) params.set('media_type', mediaType);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = await apiRequest(`/events/gallery${qs}`);
+    return {
+      venues: Array.isArray(res?.venues) ? res.venues : [],
+      events: Array.isArray(res?.events) ? res.events : [],
+      media: Array.isArray(res?.data) ? res.data : [],
+    };
+  },
+
+  async fetchEventDetail(idOrSlug) {
+    if (!idOrSlug) throw new Error('Event identifier is required.');
+    const res = await apiRequest(`/events/${encodeURIComponent(idOrSlug)}`);
+    if (res && res.success && res.data) {
+      return res.data;
+    }
+    throw new Error(res?.message || 'Event not found.');
+  },
+
+  async fetchAdminVenues() {
+    const res = await apiRequest('/events/admin/venues');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createAdminVenue(payload) {
+    const res = await apiRequest('/events/admin/venues', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not create venue.');
+  },
+
+  async updateAdminVenue(venueId, payload) {
+    const res = await apiRequest(`/events/admin/venues/${encodeURIComponent(venueId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update venue.');
+  },
+
+  async deleteAdminVenue(venueId, reassignTo = '') {
+    const qs = reassignTo ? `?reassign_to=${encodeURIComponent(reassignTo)}` : '';
+    const res = await apiRequest(`/events/admin/venues/${encodeURIComponent(venueId)}${qs}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) return res;
+    throw new Error(res?.message || 'Could not delete venue.');
+  },
+
+  async fetchAdminEvents() {
+    const res = await apiRequest('/events/admin/all');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createAdminEvent(payload) {
+    const res = await apiRequest('/events/admin/events', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not create event.');
+  },
+
+  async updateAdminEvent(eventId, payload) {
+    const res = await apiRequest(`/events/admin/events/${encodeURIComponent(eventId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update event.');
+  },
+
+  async toggleEventPublish(eventId, isPublished) {
+    const res = await apiRequest(`/events/admin/events/${encodeURIComponent(eventId)}/publish`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_published: Boolean(isPublished) }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update publish status.');
+  },
+
+  async deleteAdminEvent(eventId) {
+    const res = await apiRequest(`/events/admin/events/${encodeURIComponent(eventId)}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) return res;
+    throw new Error(res?.message || 'Could not delete event.');
+  },
+
+  async addEventMedia(eventId, items) {
+    const res = await apiRequest(`/events/admin/events/${encodeURIComponent(eventId)}/media`, {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not add gallery media.');
+  },
+
+  async reorderEventMedia(eventId, mediaIds) {
+    const res = await apiRequest(`/events/admin/events/${encodeURIComponent(eventId)}/media/reorder`, {
+      method: 'PATCH',
+      body: JSON.stringify({ media_ids: mediaIds }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not reorder gallery media.');
+  },
+
+  async deleteEventMedia(mediaId) {
+    const res = await apiRequest(`/events/admin/media/${encodeURIComponent(mediaId)}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) return res;
+    throw new Error(res?.message || 'Could not delete media item.');
+  },
+
+  // =========================================================================
+  // CLIENTS & PARTNERS
+  // =========================================================================
+
+  async fetchPublishedPartners() {
+    const res = await apiRequest('/partners');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async fetchAdminPartners() {
+    const res = await apiRequest('/partners/admin/all');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createAdminPartner(payload) {
+    const res = await apiRequest('/partners/admin', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not create client/partner.');
+  },
+
+  async updateAdminPartner(partnerId, payload) {
+    const res = await apiRequest(`/partners/admin/${encodeURIComponent(partnerId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update client/partner.');
+  },
+
+  async togglePartnerPublish(partnerId, isPublished) {
+    const res = await apiRequest(`/partners/admin/${encodeURIComponent(partnerId)}/publish`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_published: Boolean(isPublished) }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update publish status.');
+  },
+
+  async reorderAdminPartners(partnerIds) {
+    const res = await apiRequest('/partners/admin/reorder', {
+      method: 'PATCH',
+      body: JSON.stringify({ partner_ids: partnerIds }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not reorder clients/partners.');
+  },
+
+  async deleteAdminPartner(partnerId) {
+    const res = await apiRequest(`/partners/admin/${encodeURIComponent(partnerId)}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) return res;
+    throw new Error(res?.message || 'Could not delete client/partner.');
+  },
+
+  // =========================================================================
+  // SANDOOK SLIDER
+  // =========================================================================
+
+  async fetchPublishedSandookSlides() {
+    const res = await apiRequest('/sandook-slides');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async fetchAdminSandookSlides() {
+    const res = await apiRequest('/sandook-slides/admin/all');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async createAdminSandookSlide(payload) {
+    const res = await apiRequest('/sandook-slides/admin', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not create Sandook slide.');
+  },
+
+  async updateAdminSandookSlide(slideId, payload) {
+    const res = await apiRequest(`/sandook-slides/admin/${encodeURIComponent(slideId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update Sandook slide.');
+  },
+
+  async toggleSandookSlidePublish(slideId, isPublished) {
+    const res = await apiRequest(`/sandook-slides/admin/${encodeURIComponent(slideId)}/publish`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_published: Boolean(isPublished) }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not update publish status.');
+  },
+
+  async reorderAdminSandookSlides(slideIds) {
+    const res = await apiRequest('/sandook-slides/admin/reorder', {
+      method: 'PATCH',
+      body: JSON.stringify({ slide_ids: slideIds }),
+    });
+    if (res && res.success) return res.data;
+    throw new Error(res?.message || 'Could not reorder Sandook slides.');
+  },
+
+  async deleteAdminSandookSlide(slideId) {
+    const res = await apiRequest(`/sandook-slides/admin/${encodeURIComponent(slideId)}`, {
+      method: 'DELETE',
+    });
+    if (res && res.success) return res;
+    throw new Error(res?.message || 'Could not delete Sandook slide.');
+  },
 };

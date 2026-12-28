@@ -11,7 +11,11 @@ export const ADMIN_MENU_ITEMS = [
   { id: 'newsletters', group: 'Sales & Users', label: 'Newsletters', title: 'Newsletter Subscribers', endpoint: '/api/newsletter', stepLabel: 'Ready' },
   { id: 'reviews', group: 'Sales & Users', label: 'Reviews', title: 'Product Ratings & Reviews', endpoint: '/api/reviews/admin', stepLabel: 'Ready' },
 
-  { id: 'sliders', group: 'Content', label: 'Features', title: 'Home Sliders & Features', endpoint: '/api/home-sliders', stepLabel: 'Ready' },
+  { id: 'sliders', group: 'Content', label: 'Home Sliders', title: 'Home Sliders', endpoint: '/api/home-sliders', stepLabel: 'Ready' },
+  { id: 'sandook', group: 'Content', label: 'Sandook Slider', title: 'Sandook by WeaveNest Slider', endpoint: '/api/sandook-slides', stepLabel: 'Ready' },
+  { id: 'events', group: 'Content', label: 'Events', title: 'Events & Venues', endpoint: '/api/events', stepLabel: 'Ready' },
+  { id: 'gallery', group: 'Content', label: 'Gallery', title: 'Event Gallery (Photos & Videos)', endpoint: '/api/events', stepLabel: 'Ready' },
+  { id: 'partners', group: 'Content', label: 'Clients & Partners', title: 'Clients & Partners', endpoint: '/api/partners', stepLabel: 'Ready' },
   { id: 'featured-creations', group: 'Content', label: 'Featured Creations', title: 'Featured Creations', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'shop-by-price', group: 'Content', label: 'Shop by Price', title: 'Shop by Price', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'testimonials', group: 'Content', label: 'Testimonials', title: 'Customer Testimonials', endpoint: '/api/site-config', stepLabel: 'Ready' },

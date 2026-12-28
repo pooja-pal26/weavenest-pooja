@@ -2,10 +2,15 @@ import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from
 import AnnouncementBar from './components/AnnouncementBar';
 import Header from './components/Header';
 import HeroSection from './components/HeroSection';
+import SandookEditorialSection from './components/SandookEditorialSection';
 import OccasionSection from './components/OccasionSection';
 import ProductSection from './components/ProductSection';
-import { FeaturedCreationsSection, ShopByPriceSection } from './components/ShowcaseSections';
+import { FeaturedCreationsSection } from './components/ShowcaseSections';
 import { TestimonialsSection, WorldSubscribeSection } from './components/CommunitySections';
+import ClientsPartnersSection from './components/ClientsPartnersSection';
+import EventsPage from './components/EventsPage';
+import GalleryPage from './components/GalleryPage';
+import EventDetailPage from './components/EventDetailPage';
 import HeritageBanner from './components/HeritageBanner';
 import Footer from './components/Footer';
 import { BagDrawer } from './components/Modals';
@@ -898,6 +903,10 @@ export default function App() {
             }
             onDiscoverStory={() => navigate('/our-story')}
           />
+          <SandookEditorialSection
+            onDiscoverStory={() => navigate('/our-story')}
+            onNavigate={navigate}
+          />
           <OccasionSection occasions={occasions} onSelectOccasion={navigateCollection} />
           <ProductSection
             products={featuredProducts.length > 0 ? featuredProducts : catalogProducts.slice(0, 8)}
@@ -917,11 +926,8 @@ export default function App() {
             items={siteConfig?.featuredCreations}
             onSelectCollection={navigateCollection}
           />
-          <ShopByPriceSection
-            items={siteConfig?.shopByPrice}
-            onSelectPrice={navigateCollection}
-          />
           <TestimonialsSection testimonials={siteConfig?.testimonials} />
+          <ClientsPartnersSection />
           <WorldSubscribeSection
             contactEmail={siteConfig?.contactInfo?.email}
             onNavigate={navigate}
@@ -933,6 +939,40 @@ export default function App() {
             active={siteConfig ? siteConfig.heritageActive : false}
           />
         </>
+      );
+    }
+
+    if (route === '/events') {
+      return (
+        <EventsPage
+          onSelectEvent={(ev) => navigate(`/events/${encodeURIComponent(ev.slug || ev.event_id)}`)}
+          onOpenGallery={() => navigate('/gallery')}
+        />
+      );
+    }
+
+    if (route === '/gallery') {
+      return (
+        <GalleryPage
+          onSelectEvent={(ev) => navigate(`/events/${encodeURIComponent(ev.slug || ev.event_id)}`)}
+          onOpenEvents={() => navigate('/events')}
+        />
+      );
+    }
+
+    if (route.startsWith('/events/')) {
+      const rawEventId = route.slice('/events/'.length);
+      let decodedEventId = rawEventId;
+      try {
+        decodedEventId = decodeURIComponent(rawEventId);
+      } catch {
+        decodedEventId = rawEventId;
+      }
+      return (
+        <EventDetailPage
+          idOrSlug={decodedEventId}
+          onBack={() => navigate('/events')}
+        />
       );
     }
 

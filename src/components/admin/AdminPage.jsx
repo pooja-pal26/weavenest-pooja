@@ -12,6 +12,10 @@ import AdminUsers from './AdminUsers';
 import AdminSliders from './AdminSliders';
 import AdminNewsletters from './AdminNewsletters';
 import AdminReviews from './AdminReviews';
+import AdminEvents from './AdminEvents';
+import AdminGallery from './AdminGallery';
+import AdminSandook from './AdminSandook';
+import AdminPartners from './AdminPartners';
 import AdminSettings from './AdminSettings';
 import AdminContent from './AdminContent';
 import { LockIcon } from '../Icons';
@@ -21,6 +25,10 @@ const CREATE_ENABLED_SECTIONS = new Set([
   'occasions',
   'products',
   'sliders',
+  'sandook',
+  'events',
+  'gallery',
+  'partners',
   'users',
   'featured-creations',
   'shop-by-price',
@@ -142,6 +150,9 @@ export default function AdminPage({
     if (activeSection === 'sliders') {
       return <AdminSliders createTrigger={createTrigger} />;
     }
+    if (activeSection === 'sandook') {
+      return <AdminSandook createTrigger={createTrigger} />;
+    }
     if (activeSection === 'settings') {
       return <AdminSettings onStorefrontConfigUpdated={onStorefrontConfigUpdated} />;
     }
@@ -150,6 +161,15 @@ export default function AdminPage({
     }
     if (activeSection === 'reviews') {
       return <AdminReviews />;
+    }
+    if (activeSection === 'events') {
+      return <AdminEvents createTrigger={createTrigger} />;
+    }
+    if (activeSection === 'gallery') {
+      return <AdminGallery createTrigger={createTrigger} />;
+    }
+    if (activeSection === 'partners') {
+      return <AdminPartners createTrigger={createTrigger} />;
     }
     if (activeSection === 'orders') {
       return <AdminOrders />;

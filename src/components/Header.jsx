@@ -376,6 +376,46 @@ export default function Header({
             );
           })}
 
+          <div className="nav-dropdown-wrapper">
+            <button
+              type="button"
+              className={`nav-link nav-dropdown-btn ${openDropdown === 'More' || currentRoute === '/events' || currentRoute.startsWith('/events/') || currentRoute === '/gallery' ? 'is-active' : ''}`}
+              aria-expanded={openDropdown === 'More'}
+              onClick={() => setOpenDropdown((prev) => (prev === 'More' ? null : 'More'))}
+            >
+              <span>More</span>
+              <ChevronDownIcon size={12} />
+            </button>
+            {openDropdown === 'More' && (
+              <div className="nav-dropdown-panel" role="menu">
+                <a
+                  href="/events"
+                  role="menuitem"
+                  className="nav-dropdown-item"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRouteNav('/events');
+                  }}
+                >
+                  <span>Events</span>
+                  <span className="nav-dropdown-tag">Venues</span>
+                </a>
+                <a
+                  href="/gallery"
+                  role="menuitem"
+                  className="nav-dropdown-item"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleRouteNav('/gallery');
+                  }}
+                >
+                  <span>Gallery</span>
+                  <span className="nav-dropdown-tag">Photos &amp; Videos</span>
+                </a>
+              </div>
+            )}
+          </div>
+
           {isAdminUser(currentUser) && (
             <>
               <span className="nav-divider" aria-hidden="true" />
@@ -760,6 +800,28 @@ export default function Header({
                 {link.label}
               </button>
             ))}
+
+            <div className="mobile-accordion-group">
+              <button
+                type="button"
+                className="mobile-accordion-trigger"
+                aria-expanded={mobileAccordion === 'More'}
+                onClick={() => setMobileAccordion(mobileAccordion === 'More' ? null : 'More')}
+              >
+                <span>More</span>
+                <ChevronDownIcon size={14} />
+              </button>
+              {mobileAccordion === 'More' && (
+                <div className="mobile-accordion-items">
+                  <button type="button" onClick={() => handleRouteNav('/events')}>
+                    Events
+                  </button>
+                  <button type="button" onClick={() => handleRouteNav('/gallery')}>
+                    Gallery
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div className="mobile-drawer-utility">
               {isAdminUser(currentUser) && (

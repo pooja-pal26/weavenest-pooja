@@ -10,15 +10,13 @@ export default function HeroSection({
   onExploreCollection,
   onDiscoverStory,
 }) {
-  const preparedSlides = React.useMemo(
-    () =>
-      (slides || []).map((s) =>
-        s?.mediaUrl?.includes('slider-festive-showcase.webp') && !s.durationMs
-          ? { ...s, durationMs: 14000 }
-          : s
-      ),
-    [slides]
-  );
+  const preparedSlides = React.useMemo(() => {
+    return (slides || []).map((s) =>
+      s?.mediaUrl?.includes('slider-festive-showcase.webp') && !s.durationMs
+        ? { ...s, durationMs: 14000 }
+        : s
+    );
+  }, [slides]);
 
   const {
     activeIndex,
@@ -31,24 +29,6 @@ export default function HeroSection({
     setVideoRef,
     handleVideoEnded,
   } = useInfiniteMediaSlider(preparedSlides, { imageDurationMs: SLIDE_INTERVAL_MS });
-
-  const firstVideoSlideId = React.useMemo(
-    () => preparedSlides.find((s) => s?.mediaType === 'video')?.id || null,
-    [preparedSlides]
-  );
-
-  const [showFirstVideoStandie, setShowFirstVideoStandie] = React.useState(false);
-
-  React.useEffect(() => {
-    setShowFirstVideoStandie(false);
-    if (!firstVideoSlideId || currentSlide?.id !== firstVideoSlideId) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      setShowFirstVideoStandie(true);
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [firstVideoSlideId, currentSlide?.id]);
 
   const isVideoSlide = currentSlide?.mediaType === 'video';
   const nextIndex = totalSlides > 0 ? (activeIndex + 1) % totalSlides : 0;
@@ -91,66 +71,26 @@ export default function HeroSection({
               aria-hidden={!isCurrent}
             >
               {isVideo ? (
-                slide.id === firstVideoSlideId ? (
-                  <div
-                    className={`hero-video-split ${
-                      isCurrent && showFirstVideoStandie ? 'has-standie' : ''
-                    }`}
-                  >
-                    <div className="hero-video-main">
-                      <video
-                        ref={setVideoRef(slide.id)}
-                        className="hero-slide-media"
-                        autoPlay={isCurrent}
-                        muted
-                        playsInline
-                        preload={isNearActive ? 'auto' : 'metadata'}
-                        poster={slide.thumbnailUrl || undefined}
-                        onEnded={() => handleVideoEnded(slide.id)}
-                        onError={() => handleVideoEnded(slide.id)}
-                      >
-                        <source src={slide.mediaUrl} type="video/mp4" />
-                        {slide.thumbnailUrl && (
-                          <img
-                            src={slide.thumbnailUrl}
-                            alt={slide.title || 'Campaign film'}
-                            className="hero-slide-media"
-                          />
-                        )}
-                      </video>
-                    </div>
-                    <div className="hero-standie-wrap">
-                      <img
-                        src="/assets/images/standie-weavenest-web.jpg"
-                        alt="Sandook: A Treasure at Your Doorstep"
-                        className="hero-standie-img"
-                        loading="eager"
-                        decoding="async"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <video
-                    ref={setVideoRef(slide.id)}
-                    className="hero-slide-media"
-                    autoPlay={isCurrent}
-                    muted
-                    playsInline
-                    preload={isNearActive ? 'auto' : 'metadata'}
-                    poster={slide.thumbnailUrl || undefined}
-                    onEnded={() => handleVideoEnded(slide.id)}
-                    onError={() => handleVideoEnded(slide.id)}
-                  >
-                    <source src={slide.mediaUrl} type="video/mp4" />
-                    {slide.thumbnailUrl && (
-                      <img
-                        src={slide.thumbnailUrl}
-                        alt={slide.title || 'Campaign film'}
-                        className="hero-slide-media"
-                      />
-                    )}
-                  </video>
-                )
+                <video
+                  ref={setVideoRef(slide.id)}
+                  className="hero-slide-media"
+                  autoPlay={isCurrent}
+                  muted
+                  playsInline
+                  preload={isNearActive ? 'auto' : 'metadata'}
+                  poster={slide.thumbnailUrl || undefined}
+                  onEnded={() => handleVideoEnded(slide.id)}
+                  onError={() => handleVideoEnded(slide.id)}
+                >
+                  <source src={slide.mediaUrl} type="video/mp4" />
+                  {slide.thumbnailUrl && (
+                    <img
+                      src={slide.thumbnailUrl}
+                      alt={slide.title || 'Campaign film'}
+                      className="hero-slide-media"
+                    />
+                  )}
+                </video>
               ) : (
                 <img
                   src={slide.mediaUrl || slide.thumbnailUrl}
@@ -170,7 +110,9 @@ export default function HeroSection({
           );
         })}
 
-        {slides.length > 0 && <div className="hero-gradient-overlay" aria-hidden="true" />}
+        {preparedSlides.length > 0 && (
+          <div className="hero-gradient-overlay" aria-hidden="true" />
+        )}
       </div>
 
       {/* Main Hero Copy Container */}
