@@ -218,10 +218,19 @@ textarea:focus-visible {
   z-index: 2;
 }
 
+.brand-logo-link {
+  display: inline-flex;
+  align-items: center;
+  max-height: 100%;
+  padding: 4px 0;
+}
+
 .brand-logo-img {
-  height: 58px;
+  height: 46px;
+  max-height: calc(100% - 8px);
   width: auto;
   object-fit: contain;
+  display: block;
 }
 
 .desktop-nav {
@@ -11145,7 +11154,8 @@ textarea:focus-visible {
 
 .partners-section__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 280px));
+  justify-content: center;
   gap: 1.5rem;
 }
 
@@ -11615,5 +11625,145 @@ textarea:focus-visible {
   .sandook-slider-arrow {
     width: 32px;
     height: 32px;
+  }
+}
+
+/* ============================================================================
+   SANDOOK HERO SLIDE LUXURY REFINEMENTS
+   ============================================================================ */
+
+.hero-section.is-sandook-active {
+  background: #fcf3e3;
+}
+
+.hero-section.is-sandook-active .hero-slide-frame.is-prev {
+  opacity: 0;
+}
+
+.hero-slide-frame.is-sandook-frame {
+  background: #fcf3e3;
+}
+
+.hero-sandook-slide-img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  transform: none !important;
+}
+
+.hero-section.is-sandook-active .hero-slide-frame.is-open {
+  animation: sandookHeroFadeSlide 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sandookHeroFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.hero-sandook-copy {
+  max-width: 520px;
+  animation: sandookCopyFade 0.65s ease both;
+}
+
+.hero-section.is-sandook-active .hero-eyebrow {
+  color: #6b242a;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-shadow: none;
+}
+
+.hero-section.is-sandook-active .hero-eyebrow-line {
+  background: rgba(107, 36, 42, 0.42);
+}
+
+.hero-section.is-sandook-active .hero-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.9rem, 3.2vw, 2.85rem);
+  font-weight: 500;
+  color: #2f1e16;
+  text-shadow: none;
+  letter-spacing: -0.01em;
+  line-height: 1.14;
+  margin-bottom: 0.85rem;
+}
+
+.hero-section.is-sandook-active .hero-subtitle {
+  color: #4a372d;
+  text-shadow: none;
+  font-size: clamp(0.98rem, 1.3vw, 1.08rem);
+  line-height: 1.65;
+  max-width: 500px;
+  margin-bottom: 1.45rem;
+}
+
+.hero-sandook-cta {
+  background-color: #6b242a !important;
+  border-color: #6b242a !important;
+  color: #ffffff !important;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease !important;
+}
+
+.hero-sandook-cta:hover {
+  background-color: #541b20 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(107, 36, 42, 0.24);
+}
+
+.hero-sandook-cta svg {
+  transition: transform 0.25s ease;
+}
+
+.hero-sandook-cta:hover svg {
+  transform: translateX(4px);
+}
+
+.hero-section.is-sandook-active .hero-dot {
+  background: rgba(47, 30, 22, 0.2);
+}
+
+.hero-section.is-sandook-active .hero-dot.is-active {
+  background: rgba(107, 36, 42, 0.28);
+}
+
+.hero-section.is-sandook-active .hero-dot-progress {
+  background: #6b242a;
+}
+
+.hero-section.is-sandook-active .hero-stage-bar {
+  position: relative;
+  z-index: 5;
+}
+
+.hero-section.is-sandook-active .hero-stage-arrow-btn {
+  background: rgba(26, 10, 5, 0.72);
+  color: #faf3e8;
+  border: 1px solid rgba(212, 175, 120, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.hero-section.is-sandook-active .hero-stage-arrow-btn:hover {
+  background: #6b242a;
+  color: #ffffff;
+  border-color: #6b242a;
+}
+
+@media (max-width: 960px) {
+  .hero-sandook-copy {
+    max-width: 85%;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-sandook-copy {
+    max-width: 100%;
   }
 }

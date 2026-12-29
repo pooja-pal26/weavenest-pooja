@@ -902,6 +902,7 @@ export default function App() {
               })
             }
             onDiscoverStory={() => navigate('/our-story')}
+            onNavigate={navigate}
           />
           <SandookEditorialSection
             onDiscoverStory={() => navigate('/our-story')}

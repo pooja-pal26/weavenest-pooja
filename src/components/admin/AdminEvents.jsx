@@ -42,6 +42,7 @@ export default function AdminEvents({ createTrigger = 0 }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState({ type: '', text: '' });
+  const [eventFormError, setEventFormError] = useState('');
 
   // Event modal state
   const [eventModalOpen, setEventModalOpen] = useState(false);
@@ -224,12 +225,13 @@ export default function AdminEvents({ createTrigger = 0 }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingCover(true);
+    setEventFormError('');
     try {
       const url = await storeService.uploadImage(file);
       setEventForm((prev) => ({ ...prev, cover_image_url: url }));
       showNotice('success', 'Cover image uploaded.');
     } catch (err) {
-      showNotice('error', err?.message || 'Cover image upload failed.');
+      setEventFormError(err?.message || 'Cover image upload failed. Please try a smaller file.');
     } finally {
       setUploadingCover(false);
       e.target.value = '';
@@ -612,6 +614,11 @@ export default function AdminEvents({ createTrigger = 0 }) {
               <button type="button" onClick={() => setEventModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleSaveEvent} className="admin-events__form">
+              {eventFormError && (
+                <p className="auth-error-msg admin-error-box" role="alert">
+                  {eventFormError}
+                </p>
+              )}
               <label>
                 Event Name *
                 <input

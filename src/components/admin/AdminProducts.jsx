@@ -489,6 +489,11 @@ export default function AdminProducts({ createTrigger = 0 }) {
         }}
       >
         <form className="admin-crud-form is-in-modal" onSubmit={handleFormSubmit}>
+          {error && (
+            <p className="auth-error-msg admin-error-box" role="alert">
+              {error}
+            </p>
+          )}
           <div className="admin-form-grid">
             <div className="auth-field">
               <label htmlFor="prod-name">Product Name *</label>

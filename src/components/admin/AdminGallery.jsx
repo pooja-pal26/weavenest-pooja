@@ -19,6 +19,7 @@ export default function AdminGallery({ createTrigger = 0 }) {
   const [targetEventId, setTargetEventId] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [queuedUrls, setQueuedUrls] = useState([]);
+  const [formError, setFormError] = useState('');
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -54,6 +55,7 @@ export default function AdminGallery({ createTrigger = 0 }) {
     setTargetEventId((prev) => selectedEventId || prev || (events[0] ? String(events[0].event_id) : ''));
     setUrlInput('');
     setQueuedUrls([]);
+    setFormError('');
     setServerPickerOpen(false);
     setModalOpen(true);
   }, [events, selectedEventId]);
@@ -113,7 +115,7 @@ export default function AdminGallery({ createTrigger = 0 }) {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
     setUploadingFiles(true);
-    setNotice({ type: '', text: '' });
+    setFormError('');
     try {
       const uploadedUrls = await Promise.all(files.map((file) => storeService.uploadImage(file)));
       setQueuedUrls((prev) => {
@@ -125,7 +127,7 @@ export default function AdminGallery({ createTrigger = 0 }) {
         return merged;
       });
     } catch (err) {
-      setNotice({ type: 'error', text: err?.message || 'File upload failed.' });
+      setFormError(err?.message || 'File upload failed. Please try a smaller file.');
     } finally {
       e.target.value = '';
       setUploadingFiles(false);
@@ -156,12 +158,13 @@ export default function AdminGallery({ createTrigger = 0 }) {
 
   const handleSaveGallery = async (e) => {
     e.preventDefault();
+    setFormError('');
     if (!targetEventId) {
-      setNotice({ type: 'error', text: 'Please create an event in Events first, then select it here.' });
+      setFormError('Please create an event in Events first, then select it here.');
       return;
     }
     if (!queuedUrls.length) {
-      setNotice({ type: 'error', text: 'Please upload or select at least one image or video.' });
+      setFormError('Please upload or select at least one image or video.');
       return;
     }
     setSaving(true);
@@ -176,7 +179,7 @@ export default function AdminGallery({ createTrigger = 0 }) {
       setNotice({ type: 'success', text: `Added ${items.length} media item(s) to gallery.` });
       await loadEvents();
     } catch (err) {
-      setNotice({ type: 'error', text: err?.message || 'Could not save gallery media.' });
+      setFormError(err?.message || 'Could not save gallery media.');
     } finally {
       setSaving(false);
     }
@@ -248,31 +251,7 @@ export default function AdminGallery({ createTrigger = 0 }) {
       )}
 
       {/* Filter & Upload Toolbar */}
-      <div className="admin-events__toolbar">
-        <div className="admin-events__tabs">
-          <button
-            type="button"
-            className={`admin-events__tab ${mediaTypeFilter === 'all' ? 'is-active' : ''}`}
-            onClick={() => setMediaTypeFilter('all')}
-          >
-            All Media
-          </button>
-          <button
-            type="button"
-            className={`admin-events__tab ${mediaTypeFilter === 'image' ? 'is-active' : ''}`}
-            onClick={() => setMediaTypeFilter('image')}
-          >
-            Photos
-          </button>
-          <button
-            type="button"
-            className={`admin-events__tab ${mediaTypeFilter === 'video' ? 'is-active' : ''}`}
-            onClick={() => setMediaTypeFilter('video')}
-          >
-            Videos
-          </button>
-        </div>
-
+      <div className="admin-events__toolbar" style={{ justifyContent: 'flex-end' }}>
         <div className="admin-events__actions">
           <div className="admin-gallery__filter-select">
             <select
@@ -306,61 +285,96 @@ export default function AdminGallery({ createTrigger = 0 }) {
           No photos or videos uploaded yet. Click <strong>+ Upload Photos / Videos</strong> (or the <strong>+</strong> icon above) to upload or select files from server.
         </div>
       ) : (
-        <div className="admin-gallery__grid">
-          {displayedItems.map((item) => {
-            const eventPos = selectedEventId
-              ? activeEventMedia.findIndex((m) => m.media_id === item.media_id)
-              : -1;
-            return (
-              <div key={item.media_id} className="admin-gallery__card">
-                <div className="admin-gallery__card-media">
-                  {item.media_type === 'video' ? (
-                    <video src={resolveMediaUrl(item.media_url)} controls preload="metadata" />
-                  ) : (
-                    <img src={resolveMediaUrl(item.media_url)} alt={item.caption || item.event_title} />
-                  )}
-                  <span className="admin-gallery__type-badge">
-                    {item.media_type === 'video' ? 'VIDEO' : 'PHOTO'}
-                  </span>
-                </div>
-
-                <div className="admin-gallery__card-body">
-                  <strong>{item.event_title}</strong>
-                  {item.venue_name && <div className="admin-events__sub">{item.venue_name}</div>}
-
-                  <div className="admin-gallery__card-actions">
-                    {selectedEventId && (
-                      <div className="admin-events__gallery-btns">
+        <div className="admin-events__table-wrap">
+          <table className="admin-events__table">
+            <thead>
+              <tr>
+                <th>{selectedEventId ? 'Order' : '#'}</th>
+                <th>Preview</th>
+                <th>Type</th>
+                <th>Event</th>
+                <th>File</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedItems.map((item, idx) => {
+                const eventPos = selectedEventId
+                  ? activeEventMedia.findIndex((m) => m.media_id === item.media_id)
+                  : -1;
+                const fileName = String(item.media_url || '').split('/').pop() || item.media_url;
+                return (
+                  <tr key={item.media_id}>
+                    <td>
+                      {selectedEventId ? (
+                        <div className="admin-events__gallery-btns">
+                          <button
+                            type="button"
+                            disabled={eventPos <= 0}
+                            onClick={() => handleMove(item.media_id, -1)}
+                            title="Move earlier"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            disabled={eventPos < 0 || eventPos >= activeEventMedia.length - 1}
+                            onClick={() => handleMove(item.media_id, 1)}
+                            title="Move later"
+                          >
+                            ↓
+                          </button>
+                        </div>
+                      ) : (
+                        idx + 1
+                      )}
+                    </td>
+                    <td>
+                      {item.media_type === 'video' ? (
+                        <video
+                          src={resolveMediaUrl(item.media_url)}
+                          className="admin-events__thumb"
+                          muted
+                          preload="metadata"
+                        />
+                      ) : (
+                        <img
+                          src={resolveMediaUrl(item.media_url)}
+                          alt={item.caption || item.event_title}
+                          className="admin-events__thumb"
+                        />
+                      )}
+                    </td>
+                    <td>
+                      <span className="admin-events__media-type">
+                        {item.media_type === 'video' ? 'VIDEO' : 'PHOTO'}
+                      </span>
+                    </td>
+                    <td>
+                      <strong>{item.event_title}</strong>
+                      {item.venue_name && <div className="admin-events__sub">{item.venue_name}</div>}
+                    </td>
+                    <td>
+                      <div className="admin-events__sub" title={item.media_url}>
+                        {fileName}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="admin-events__row-actions">
                         <button
                           type="button"
-                          disabled={eventPos <= 0}
-                          onClick={() => handleMove(item.media_id, -1)}
-                          title="Move earlier"
+                          className="is-danger"
+                          onClick={() => handleDelete(item.media_id)}
                         >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          disabled={eventPos < 0 || eventPos >= activeEventMedia.length - 1}
-                          onClick={() => handleMove(item.media_id, 1)}
-                          title="Move later"
-                        >
-                          ↓
+                          Delete
                         </button>
                       </div>
-                    )}
-                    <button
-                      type="button"
-                      className="admin-gallery__delete-btn"
-                      onClick={() => handleDelete(item.media_id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -372,6 +386,11 @@ export default function AdminGallery({ createTrigger = 0 }) {
         onClose={() => !saving && setModalOpen(false)}
       >
         <form className="admin-crud-form is-in-modal" onSubmit={handleSaveGallery}>
+          {formError && (
+            <p className="auth-error-msg admin-error-box" role="alert">
+              {formError}
+            </p>
+          )}
           <div className="admin-form-grid">
             <div className="auth-field admin-field-full">
               <label htmlFor="gallery-target-event">Event *</label>
@@ -565,10 +584,13 @@ export default function AdminGallery({ createTrigger = 0 }) {
             </div>
           </div>
 
-          <div className="admin-form-actions">
+          <div
+            className="admin-form-actions"
+            style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1rem' }}
+          >
             <button
               type="button"
-              className="btn-secondary-outline"
+              className="admin-upload-btn admin-upload-btn-secondary"
               onClick={() => setModalOpen(false)}
               disabled={saving}
             >

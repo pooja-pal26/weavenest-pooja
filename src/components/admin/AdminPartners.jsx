@@ -32,6 +32,7 @@ export default function AdminPartners({ createTrigger = 0 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
@@ -67,6 +68,7 @@ export default function AdminPartners({ createTrigger = 0 }) {
   function openCreate() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setFormError('');
     setLogoPickerOpen(false);
     setModalOpen(true);
   }
@@ -81,6 +83,7 @@ export default function AdminPartners({ createTrigger = 0 }) {
       website_url: item.website_url || '',
       is_published: Boolean(item.is_published),
     });
+    setFormError('');
     setLogoPickerOpen(false);
     setModalOpen(true);
   }
@@ -109,17 +112,18 @@ export default function AdminPartners({ createTrigger = 0 }) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!String(file.type || '').startsWith('image/')) {
-      setNotice({ type: 'error', text: 'Please select a valid image file (PNG, JPG, WebP, SVG).' });
+      setFormError('Please select a valid image file (PNG, JPG, WebP, SVG).');
       e.target.value = '';
       return;
     }
     setUploadingLogo(true);
+    setFormError('');
     try {
       const url = await storeService.uploadImage(file);
       setForm((prev) => ({ ...prev, logo_url: url }));
       setNotice({ type: 'success', text: 'Logo uploaded.' });
     } catch (err) {
-      setNotice({ type: 'error', text: err?.message || 'Logo upload failed.' });
+      setFormError(err?.message || 'Logo upload failed. Please try a smaller file.');
     } finally {
       setUploadingLogo(false);
       e.target.value = '';
@@ -128,12 +132,13 @@ export default function AdminPartners({ createTrigger = 0 }) {
 
   async function handleSave(e) {
     e.preventDefault();
+    setFormError('');
     if (!form.name.trim()) {
-      setNotice({ type: 'error', text: 'Client or organization name is required.' });
+      setFormError('Client or organization name is required.');
       return;
     }
     if (!isValidHttpUrl(form.website_url)) {
-      setNotice({ type: 'error', text: 'Website URL must start with http:// or https://.' });
+      setFormError('Website URL must start with http:// or https://.');
       return;
     }
 
@@ -320,6 +325,11 @@ export default function AdminPartners({ createTrigger = 0 }) {
               <button type="button" onClick={() => setModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleSave} className="admin-events__form">
+              {formError && (
+                <p className="auth-error-msg admin-error-box" role="alert">
+                  {formError}
+                </p>
+              )}
               <label>
                 Client / Organization Name *
                 <input

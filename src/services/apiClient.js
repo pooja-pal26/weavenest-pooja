@@ -80,9 +80,17 @@ export async function apiRequest(endpoint, options = {}) {
 export async function uploadImageFile(file) {
   const formData = new FormData();
   formData.append('image', file);
-  const res = await apiRequest('/upload', {
-    method: 'POST',
-    body: formData,
-  });
-  return res?.data?.url || res?.url || res?.imageUrl || '';
+  try {
+    const res = await apiRequest('/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    return res?.data?.url || res?.url || res?.imageUrl || '';
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (/413|too large|entity too large|limit/i.test(msg)) {
+      throw new Error('File is too large to upload. Please choose a smaller file (max 5MB for images / 25MB for videos).');
+    }
+    throw err;
+  }
 }

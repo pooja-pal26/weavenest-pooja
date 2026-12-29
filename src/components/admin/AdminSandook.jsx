@@ -3,10 +3,15 @@ import AdminModal from './AdminModal';
 import { storeService } from '../../services/storeService';
 import { resolveMediaUrl } from '../../services/apiClient';
 
+function isVideoMediaUrl(url) {
+  return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(String(url || '').trim());
+}
+
 const EMPTY_FORM = {
-  heading: '',
-  subtitle: '',
-  description: '',
+  heading: 'Sandook by WeaveNest',
+  subtitle: 'A Treasure of Tradition, Delivered to Your Doorstep.',
+  description:
+    'A timeless treasure of Indian craftsmanship, bringing generations of handloom heritage and exquisite sarees to your doorstep.',
   image_url: '',
   cta_text: 'Discover Our Story',
   cta_url: '/our-story',
@@ -21,6 +26,7 @@ export default function AdminSandook({ createTrigger = 0 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -50,6 +56,7 @@ export default function AdminSandook({ createTrigger = 0 }) {
   const openCreate = useCallback(() => {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setFormError('');
     setPickerOpen(false);
     setModalOpen(true);
   }, []);
@@ -70,6 +77,7 @@ export default function AdminSandook({ createTrigger = 0 }) {
       cta_url: slide.cta_url || '',
       is_published: Boolean(slide.is_published),
     });
+    setFormError('');
     setPickerOpen(false);
     setModalOpen(true);
   }
@@ -78,12 +86,13 @@ export default function AdminSandook({ createTrigger = 0 }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingImage(true);
+    setFormError('');
     try {
       const url = await storeService.uploadImage(file);
       setForm((prev) => ({ ...prev, image_url: url }));
-      setNotice({ type: 'success', text: 'Slide image uploaded.' });
+      setNotice({ type: 'success', text: 'Slide media uploaded.' });
     } catch (err) {
-      setNotice({ type: 'error', text: err?.message || 'Image upload failed.' });
+      setFormError(err?.message || 'Media upload failed. Please try a smaller file.');
     } finally {
       setUploadingImage(false);
       e.target.value = '';
@@ -112,12 +121,13 @@ export default function AdminSandook({ createTrigger = 0 }) {
 
   async function handleSave(e) {
     e.preventDefault();
+    setFormError('');
     if (!form.heading.trim()) {
-      setNotice({ type: 'error', text: 'Slide heading is required.' });
+      setFormError('Slide heading is required.');
       return;
     }
     if (!form.image_url.trim()) {
-      setNotice({ type: 'error', text: 'Slide image is required.' });
+      setFormError('Slide image or video is required.');
       return;
     }
 
@@ -146,7 +156,7 @@ export default function AdminSandook({ createTrigger = 0 }) {
       setModalOpen(false);
       await loadSlides();
     } catch (err) {
-      setNotice({ type: 'error', text: err?.message || 'Could not save slide.' });
+      setFormError(err?.message || 'Could not save slide.');
     } finally {
       setSaving(false);
     }
@@ -221,73 +231,71 @@ export default function AdminSandook({ createTrigger = 0 }) {
       ) : (
         <div className="admin-events__table-wrap">
           <table className="admin-events__table">
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Image</th>
-                <th>Heading &amp; Subtitle</th>
-                <th>CTA</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {slides.map((slide, idx) => (
-                <tr key={slide.slide_id}>
-                  <td>
-                    <div className="admin-events__gallery-btns">
-                      <button type="button" disabled={idx === 0} onClick={() => handleMove(idx, -1)} title="Move up">
-                        ↑
-                      </button>
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Image</th>
+                  <th>Title &amp; Description</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slides.map((slide, idx) => (
+                  <tr key={slide.slide_id}>
+                    <td>
+                      <div className="admin-events__gallery-btns">
+                        <button type="button" disabled={idx === 0} onClick={() => handleMove(idx, -1)} title="Move up">
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === slides.length - 1}
+                          onClick={() => handleMove(idx, 1)}
+                          title="Move down"
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      {isVideoMediaUrl(slide.image_url) ? (
+                        <video
+                          src={resolveMediaUrl(slide.image_url)}
+                          className="admin-events__thumb"
+                          muted
+                          preload="metadata"
+                        />
+                      ) : (
+                        <img
+                          src={resolveMediaUrl(slide.image_url)}
+                          alt={slide.heading}
+                          className="admin-events__thumb"
+                        />
+                      )}
+                    </td>
+                    <td>
+                      <strong>{slide.heading}</strong>
+                      {slide.description && <div className="admin-events__sub">{slide.description}</div>}
+                    </td>
+                    <td>
                       <button
                         type="button"
-                        disabled={idx === slides.length - 1}
-                        onClick={() => handleMove(idx, 1)}
-                        title="Move down"
+                        className={`admin-events__status ${slide.is_published ? 'is-published' : 'is-draft'}`}
+                        onClick={() => handleTogglePublish(slide)}
                       >
-                        ↓
+                        {slide.is_published ? 'Published' : 'Draft'}
                       </button>
-                    </div>
-                  </td>
-                  <td>
-                    <img
-                      src={resolveMediaUrl(slide.image_url)}
-                      alt={slide.heading}
-                      className="admin-events__thumb"
-                    />
-                  </td>
-                  <td>
-                    <strong>{slide.heading}</strong>
-                    {slide.subtitle && <div className="admin-events__sub">{slide.subtitle}</div>}
-                  </td>
-                  <td>
-                    {slide.cta_text ? (
-                      <>
-                        <span>{slide.cta_text}</span>
-                        {slide.cta_url && <div className="admin-events__sub">{slide.cta_url}</div>}
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className={`admin-events__status ${slide.is_published ? 'is-published' : 'is-draft'}`}
-                      onClick={() => handleTogglePublish(slide)}
-                    >
-                      {slide.is_published ? 'Published' : 'Draft'}
-                    </button>
-                  </td>
-                  <td>
-                    <div className="admin-events__row-actions">
-                      <button type="button" onClick={() => openEdit(slide)}>Edit</button>
-                      <button type="button" className="is-danger" onClick={() => handleDelete(slide)}>Delete</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+                    </td>
+                    <td>
+                      <div className="admin-events__row-actions">
+                        <button type="button" onClick={() => openEdit(slide)}>Edit</button>
+                        <button type="button" className="is-danger" onClick={() => handleDelete(slide)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
           </table>
         </div>
       )}
@@ -299,9 +307,14 @@ export default function AdminSandook({ createTrigger = 0 }) {
         onClose={() => !saving && setModalOpen(false)}
       >
         <form className="admin-crud-form is-in-modal" onSubmit={handleSave}>
+          {formError && (
+            <p className="auth-error-msg admin-error-box" role="alert">
+              {formError}
+            </p>
+          )}
           <div className="admin-form-grid">
             <div className="auth-field admin-field-full">
-              <label htmlFor="sandook-heading">Slide Heading *</label>
+              <label htmlFor="sandook-heading">Title *</label>
               <input
                 id="sandook-heading"
                 type="text"
@@ -309,17 +322,6 @@ export default function AdminSandook({ createTrigger = 0 }) {
                 value={form.heading}
                 onChange={(e) => setForm((p) => ({ ...p, heading: e.target.value }))}
                 placeholder="Sandook by WeaveNest"
-              />
-            </div>
-
-            <div className="auth-field admin-field-full">
-              <label htmlFor="sandook-subtitle">Subtitle / Tagline</label>
-              <input
-                id="sandook-subtitle"
-                type="text"
-                value={form.subtitle}
-                onChange={(e) => setForm((p) => ({ ...p, subtitle: e.target.value }))}
-                placeholder="A Treasure of Tradition, Delivered to Your Doorstep."
               />
             </div>
 
@@ -334,30 +336,8 @@ export default function AdminSandook({ createTrigger = 0 }) {
               />
             </div>
 
-            <div className="auth-field">
-              <label htmlFor="sandook-cta-text">CTA Button Text</label>
-              <input
-                id="sandook-cta-text"
-                type="text"
-                value={form.cta_text}
-                onChange={(e) => setForm((p) => ({ ...p, cta_text: e.target.value }))}
-                placeholder="Discover Our Story"
-              />
-            </div>
-
-            <div className="auth-field">
-              <label htmlFor="sandook-cta-url">CTA Destination URL</label>
-              <input
-                id="sandook-cta-url"
-                type="text"
-                value={form.cta_url}
-                onChange={(e) => setForm((p) => ({ ...p, cta_url: e.target.value }))}
-                placeholder="/our-story or https://..."
-              />
-            </div>
-
             <div className="auth-field admin-field-full">
-              <label htmlFor="sandook-image-url">Slide Image (WebP Landscape Recommended) *</label>
+              <label htmlFor="sandook-image-url">Slide Image or Video (WebP / MP4) *</label>
               <div className="admin-upload-row">
                 <input
                   id="sandook-image-url"
@@ -368,11 +348,11 @@ export default function AdminSandook({ createTrigger = 0 }) {
                   required
                 />
                 <label className="admin-upload-btn" htmlFor="sandook-image-file">
-                  {uploadingImage ? 'Uploading...' : 'Upload Image'}
+                  {uploadingImage ? 'Uploading...' : 'Upload Image / Video'}
                   <input
                     id="sandook-image-file"
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/mp4,video/webm,video/quicktime"
                     hidden
                     onChange={handleImageUpload}
                     disabled={uploadingImage}
@@ -413,7 +393,6 @@ export default function AdminSandook({ createTrigger = 0 }) {
                     <div className="admin-server-picker-grid">
                       {serverMedia
                         .filter((item) => {
-                          if (item.is_video) return false;
                           if (serverFolderFilter === 'root' && item.folder) return false;
                           if (serverFolderFilter && serverFolderFilter !== 'root' && item.folder !== serverFolderFilter) {
                             return false;
@@ -421,61 +400,89 @@ export default function AdminSandook({ createTrigger = 0 }) {
                           return true;
                         })
                         .slice(0, 60)
-                        .map((item) => (
-                          <button
-                            key={item.url}
-                            type="button"
-                            className={`admin-server-picker-card${form.image_url === item.url ? ' is-selected' : ''}`}
-                            onClick={() => {
-                              setForm((p) => ({ ...p, image_url: item.url }));
-                              setPickerOpen(false);
-                            }}
-                            title={item.url}
-                          >
-                            <img
-                              src={resolveMediaUrl(item.url)}
-                              alt={item.name}
-                              className="admin-server-picker-thumb"
-                              loading="lazy"
-                            />
-                            <span className="admin-server-picker-name">{item.name}</span>
-                          </button>
-                        ))}
+                        .map((item) => {
+                          const isVid = item.is_video || isVideoMediaUrl(item.url);
+                          return (
+                            <button
+                              key={item.url}
+                              type="button"
+                              className={`admin-server-picker-card${form.image_url === item.url ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setForm((p) => ({ ...p, image_url: item.url }));
+                                setPickerOpen(false);
+                              }}
+                              title={item.url}
+                            >
+                              {isVid ? (
+                                <video
+                                  src={resolveMediaUrl(item.url)}
+                                  className="admin-server-picker-thumb"
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                />
+                              ) : (
+                                <img
+                                  src={resolveMediaUrl(item.url)}
+                                  alt={item.name}
+                                  className="admin-server-picker-thumb"
+                                  loading="lazy"
+                                />
+                              )}
+                              <span className="admin-server-picker-name">{item.name}</span>
+                            </button>
+                          );
+                        })}
                     </div>
                   )}
                 </div>
               )}
 
               {form.image_url.trim() && (
-                <div className="admin-image-preview-grid" aria-label="Slide image preview">
+                <div className="admin-image-preview-grid" aria-label="Slide media preview">
                   <div className="admin-image-preview-item">
-                    <img
-                      src={resolveMediaUrl(form.image_url)}
-                      alt="Sandook slide preview"
-                      className="admin-image-preview-thumb"
-                    />
-                    <span className="admin-image-primary-badge">Slide</span>
+                    {isVideoMediaUrl(form.image_url) ? (
+                      <video
+                        src={resolveMediaUrl(form.image_url)}
+                        className="admin-image-preview-thumb"
+                        muted
+                        controls
+                        preload="metadata"
+                      />
+                    ) : (
+                      <img
+                        src={resolveMediaUrl(form.image_url)}
+                        alt="Sandook slide preview"
+                        className="admin-image-preview-thumb"
+                      />
+                    )}
+                    <span className="admin-image-primary-badge">
+                      {isVideoMediaUrl(form.image_url) ? 'Video' : 'Slide'}
+                    </span>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="auth-field admin-field-full">
-              <label className="admin-events__inline-check">
+            <div className="admin-form-checks admin-field-full">
+              <label className="admin-checkbox-label">
                 <input
                   type="checkbox"
                   checked={form.is_published}
                   onChange={(e) => setForm((p) => ({ ...p, is_published: e.target.checked }))}
                 />
-                Publish on homepage immediately
+                <span>Publish on homepage immediately</span>
               </label>
             </div>
           </div>
 
-          <div className="admin-form-actions">
+          <div
+            className="admin-form-actions"
+            style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1rem' }}
+          >
             <button
               type="button"
-              className="btn-secondary-outline"
+              className="admin-upload-btn admin-upload-btn-secondary"
               onClick={() => setModalOpen(false)}
               disabled={saving}
             >

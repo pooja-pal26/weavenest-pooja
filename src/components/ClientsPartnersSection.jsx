@@ -102,28 +102,52 @@ export default function ClientsPartnersSection() {
           <div className="partners-section__grid">
             {partners.map((item) => {
               const logoSrc = item.logo_url ? resolveMediaUrl(item.logo_url) : '';
+              const isGenericName = !item.name || /^Client Partner \d+$/i.test(item.name.trim());
+              const isLogimetrixLogo = String(item.logo_url || '').includes('WhatsApp-Image-2026-12-11-at-2.53.54-PM');
+              const isGolfClubLogo = String(item.logo_url || '').includes('41-logo');
+
+              const displayName = !isGenericName
+                ? item.name
+                : isLogimetrixLogo
+                  ? 'Logimetrix Techsolutions'
+                  : isGolfClubLogo
+                    ? 'Golf Club'
+                    : '';
+
+              const displayDescription = item.description
+                ? item.description
+                : isLogimetrixLogo
+                  ? 'Plot No. TC-A-1, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010'
+                  : isGolfClubLogo
+                    ? 'Lucknow, Uttar Pradesh'
+                    : '';
+
               return (
                 <article key={item.partner_id} className="partner-card">
                   <div className="partner-card__logo-box">
                     {logoSrc ? (
                       <img
                         src={logoSrc}
-                        alt={item.name}
+                        alt={displayName || item.name}
                         className="partner-card__logo"
                         loading="lazy"
                       />
                     ) : (
-                      <PlaceholderLogoSvg label={`${item.name} logo placeholder`} />
+                      <PlaceholderLogoSvg label={`${displayName || item.name} logo placeholder`} />
                     )}
                   </div>
 
                   <div className="partner-card__body">
-                    <span className="partner-card__type">{item.association_type}</span>
-                    {item.name && !/^Client Partner \d+$/i.test(item.name.trim()) && (
-                      <h3 className="partner-card__name">{item.name}</h3>
+                    <span className="partner-card__type">
+                      {!item.association_type || String(item.association_type).toLowerCase() === 'partner'
+                        ? 'Client'
+                        : item.association_type}
+                    </span>
+                    {displayName && (
+                      <h3 className="partner-card__name">{displayName}</h3>
                     )}
-                    {item.description && (
-                      <p className="partner-card__desc">{item.description}</p>
+                    {displayDescription && (
+                      <p className="partner-card__desc">{displayDescription}</p>
                     )}
                     {item.website_url && (
                       <a
