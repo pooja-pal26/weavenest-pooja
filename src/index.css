@@ -203,6 +203,8 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  max-height: 100%;
+  padding: 4px 0;
 }
 
 .desktop-logo-link {
@@ -216,13 +218,6 @@ textarea:focus-visible {
   top: 50%;
   transform: translate(-50%, -50%);
   z-index: 2;
-}
-
-.brand-logo-link {
-  display: inline-flex;
-  align-items: center;
-  max-height: 100%;
-  padding: 4px 0;
 }
 
 .brand-logo-img {
@@ -3951,7 +3946,8 @@ textarea:focus-visible {
   }
 
   .brand-logo-img {
-    height: 74px;
+    height: 62px;
+    max-height: calc(100% - 8px);
   }
 
   .header-actions {
@@ -9225,7 +9221,7 @@ textarea:focus-visible {
   }
 
   .brand-logo-img {
-    height: 58px;
+    height: 54px;
   }
 
   .desktop-nav {
