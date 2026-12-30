@@ -97,12 +97,6 @@ function normalizeSiteConfig(item) {
           imageUrl: fc?.imageUrl ? resolveMediaUrl(fc.imageUrl) : '',
         }))
       : [],
-    shopByPrice: Array.isArray(item.shopByPrice)
-      ? item.shopByPrice.map((sp) => ({
-          ...sp,
-          imageUrl: sp?.imageUrl ? resolveMediaUrl(sp.imageUrl) : '',
-        }))
-      : [],
     testimonials: Array.isArray(item.testimonials) ? item.testimonials : [],
     isActive: Boolean(item.isActive),
   };

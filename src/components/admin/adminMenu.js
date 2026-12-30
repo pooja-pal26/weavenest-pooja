@@ -17,7 +17,6 @@ export const ADMIN_MENU_ITEMS = [
   { id: 'gallery', group: 'Content', label: 'Gallery', title: 'Event Gallery (Photos & Videos)', endpoint: '/api/events', stepLabel: 'Ready' },
   { id: 'partners', group: 'Content', label: 'Clients & Partners', title: 'Clients & Partners', endpoint: '/api/partners', stepLabel: 'Ready' },
   { id: 'featured-creations', group: 'Content', label: 'Featured Creations', title: 'Featured Creations', endpoint: '/api/site-config', stepLabel: 'Ready' },
-  { id: 'shop-by-price', group: 'Content', label: 'Shop by Price', title: 'Shop by Price', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'testimonials', group: 'Content', label: 'Testimonials', title: 'Customer Testimonials', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'faq', group: 'Content', label: 'FAQ', title: 'FAQs Content', endpoint: '/api/site-config', stepLabel: 'Ready' },
   { id: 'contact', group: 'Content', label: 'Contact Us', title: 'Contact Information', endpoint: '/api/site-config', stepLabel: 'Ready' },
@@ -26,3 +25,4 @@ export const ADMIN_MENU_ITEMS = [
 
   { id: 'settings', group: 'Configuration', label: 'Settings', title: 'Site & Footer Settings', endpoint: '/api/site-config & /api/footer', stepLabel: 'Ready' },
 ];
+

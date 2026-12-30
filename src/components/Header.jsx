@@ -54,7 +54,47 @@ export default function Header({
     const hasApparelsSubmenu = (dropdown.items || []).some(
       (item) => item.label === 'Apparels' && Array.isArray(item.children)
     );
-    if (hasApparelsSubmenu) return dropdown;
+    if (hasApparelsSubmenu) {
+      return {
+        ...dropdown,
+        items: (dropdown.items || []).map((item) => {
+          if (item.label !== 'Apparels' || !Array.isArray(item.children)) return item;
+          const hasStoles = item.children.some(
+            (c) => String(c?.label || '').toLowerCase() === 'banarasi stoles'
+          );
+          if (hasStoles) return item;
+          const nextChildren = [];
+          let inserted = false;
+          for (const child of item.children) {
+            nextChildren.push(child);
+            if (!inserted && /anarkali/i.test(String(child?.label || ''))) {
+              nextChildren.push({
+                label: 'Banarasi Stoles',
+                filter: {
+                  category: 'Banarasi Stoles',
+                  title: 'Banarasi Stoles',
+                  subtitle: 'Handwoven Banarasi silk & zari stoles',
+                },
+                tag: 'Heritage',
+              });
+              inserted = true;
+            }
+          }
+          if (!inserted) {
+            nextChildren.push({
+              label: 'Banarasi Stoles',
+              filter: {
+                category: 'Banarasi Stoles',
+                title: 'Banarasi Stoles',
+                subtitle: 'Handwoven Banarasi silk & zari stoles',
+              },
+              tag: 'Heritage',
+            });
+          }
+          return { ...item, children: nextChildren };
+        }),
+      };
+    }
     return {
       ...dropdown,
       items: [
@@ -81,6 +121,15 @@ export default function Header({
                 subtitle: 'Celebration-ready ensembles',
               },
               tag: 'Occasion',
+            },
+            {
+              label: 'Banarasi Stoles',
+              filter: {
+                category: 'Banarasi Stoles',
+                title: 'Banarasi Stoles',
+                subtitle: 'Handwoven Banarasi silk & zari stoles',
+              },
+              tag: 'Heritage',
             },
           ],
         },

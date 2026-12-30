@@ -31,7 +31,6 @@ const CREATE_ENABLED_SECTIONS = new Set([
   'partners',
   'users',
   'featured-creations',
-  'shop-by-price',
   'testimonials',
 ]);
 
@@ -187,7 +186,6 @@ export default function AdminPage({
         'terms',
         'contact',
         'featured-creations',
-        'shop-by-price',
         'testimonials',
       ].includes(activeSection)
     ) {

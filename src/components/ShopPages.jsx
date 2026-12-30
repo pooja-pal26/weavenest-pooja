@@ -303,6 +303,10 @@ export function CollectionPage({
     if (cat === 'Cotton') {
       return p.category === 'Cotton' || p.collectionGroup === 'Cotton' || p.fabric === 'Cotton';
     }
+    if (cat === 'Banarasi Stoles') {
+      const text = `${p.title || ''} ${p.subtitle || ''} ${p.category || ''} ${p.collectionGroup || ''}`.toLowerCase();
+      return p.category === 'Banarasi Stoles' || p.collectionGroup === 'Banarasi Stoles' || text.includes('stole');
+    }
     return p.category === cat || p.collectionGroup === cat;
   };
 
@@ -333,6 +337,11 @@ export function CollectionPage({
         label: 'Suits & Sets',
         value: 'Suits & Sets',
         count: baseFilteredProducts.filter((p) => matchesStandardCategory(p, 'Suits & Sets')).length,
+      },
+      {
+        label: 'Banarasi Stoles',
+        value: 'Banarasi Stoles',
+        count: baseFilteredProducts.filter((p) => matchesStandardCategory(p, 'Banarasi Stoles')).length,
       },
       {
         label: 'Cotton',

@@ -11763,3 +11763,97 @@ textarea:focus-visible {
     max-width: 100%;
   }
 }
+
+/* ============================================================================
+   HOMEPAGE & HEADER RESPONSIVE POLISH (ALL SCREEN SIZES)
+   ============================================================================ */
+
+@media (min-width: 900px) and (max-width: 1119px) {
+  .desktop-nav {
+    gap: 10px;
+  }
+
+  .nav-link {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-section.is-sandook-active .hero-sandook-copy {
+    background: rgba(252, 243, 227, 0.86);
+    padding: 14px 16px;
+    border-radius: 8px;
+    max-width: 100%;
+  }
+
+  .hero-cta-row {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  .hero-bottom-ad-center {
+    display: none;
+  }
+
+  .hero-stage-bar {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .partners-section__grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 380px;
+    margin: 0 auto;
+  }
+
+  .world-subscribe-input-wrap,
+  .world-subscribe-form {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 419px) {
+  .announcement-bar {
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+
+  .hero-title {
+    font-size: clamp(1.65rem, 7vw, 2.1rem);
+  }
+}
+
+.sandook-editorial-expanded {
+  margin-top: 0.25rem;
+}
+
+.sandook-editorial-closing {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.sandook-editorial-quote {
+  font-style: italic;
+  color: #6b242a;
+}
+
+.sandook-editorial-media-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .sandook-editorial-grid {
+    align-items: start;
+  }
+
+  .sandook-editorial-media-col {
+    position: sticky;
+    top: 96px;
+  }
+}
